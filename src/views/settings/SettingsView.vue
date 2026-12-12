@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import AppIcon from '@/components/base/AppIcon.vue'
@@ -47,6 +47,7 @@ import { useProductStore } from '@/stores/productStore'
 import { useShiftStore } from '@/stores/shiftStore'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
 import { useSyncStatusStore } from '@/stores/syncStatusStore'
+import { useSyncPushStore } from '@/stores/syncPushStore'
 import { useSyncPullStore } from '@/stores/syncPullStore'
 import { useSyncContextGuardStore } from '@/stores/syncContextGuardStore'
 import { useThemeStore } from '@/stores/themeStore'
@@ -65,6 +66,7 @@ const productStore = useProductStore()
 const shiftStore = useShiftStore()
 const subscriptionStore = useSubscriptionStore()
 const syncStatusStore = useSyncStatusStore()
+const syncPushStore = useSyncPushStore()
 const syncPullStore = useSyncPullStore()
 const syncContextGuardStore = useSyncContextGuardStore()
 const themeStore = useThemeStore()
@@ -306,21 +308,109 @@ const showDisconnectConfirm = ref(false)
 const showClearCacheConfirm = ref(false)
 const isClearingCache = ref(false)
 
+const pendingLogoutCount = computed(() => {
+  return syncPushStore?.pendingCount || syncStatusStore?.pendingCount || 0
+})
+
 function goToCloud() {
   lockedFeature.value = null
   router.push({ name: 'cloud' })
 }
 
-async function confirmDisconnect() {
+function goToSync() {
   showDisconnectConfirm.value = false
-  await clearLocalCache({
-    adapter: cloudStore.adapter,
-    scheduler: cloudStore.scheduler,
-    resetBusiness: true,
-  })
-  await cloudStore.logout()
-  setFeedback('success', 'Akun Cloud berhasil diputuskan dan data cache lokal telah dibersihkan.')
+  router.push({ name: 'sync' })
 }
+
+async function confirmDisconnect({ preserveLocalData = false } = {}) {
+  showDisconnectConfirm.value = false
+  if (!preserveLocalData) {
+    await clearLocalCache({
+      adapter: cloudStore.adapter,
+      scheduler: cloudStore.scheduler,
+      resetBusiness: true,
+    })
+    await cloudStore.logout()
+    setFeedback('success', 'Akun Cloud berhasil diputuskan dan data cache lokal telah dibersihkan.')
+  } else {
+    // Pertahankan data transaksi & antrean offline di perangkat agar tidak hilang!
+    await cloudStore.logout()
+    setFeedback('success', 'Akun berhasil logout. Data transaksi offline tetap aman tersimpan di HP.')
+  }
+}
+
+const offlineBackupFootprint = ref(null)
+const isRestoringOffline = ref(false)
+const restoreOfflineFeedback = ref(null)
+
+async function checkOfflineBackup() {
+  if (!cloudLinked.value) {
+    offlineBackupFootprint.value = null
+    return
+  }
+  try {
+    if (typeof cloudStore.detectOfflineBackup === 'function') {
+      offlineBackupFootprint.value = await cloudStore.detectOfflineBackup()
+    }
+  } catch {
+    offlineBackupFootprint.value = null
+  }
+}
+
+async function handleRestoreOfflineDataToCloud() {
+  if (isRestoringOffline.value) return
+  isRestoringOffline.value = true
+  restoreOfflineFeedback.value = null
+  try {
+    const res = await cloudStore.restoreOfflineDataIntoCloud()
+    if (res.ok) {
+      const pCount = res.addedProductsCount ?? res.merged?.products ?? 0
+      const tCount = res.addedTransactionsCount ?? res.merged?.transactions ?? 0
+      if (pCount === 0 && tCount === 0) {
+        restoreOfflineFeedback.value = {
+          type: 'success',
+          message: 'Semua data offline sudah ada di akun Cloud ini.',
+        }
+      } else {
+        restoreOfflineFeedback.value = {
+          type: 'success',
+          message: `Berhasil memulihkan ${pCount} menu/produk dan ${tCount} transaksi offline ke akun Cloud ini!`,
+        }
+        setFeedback('success', `Berhasil memulihkan ${pCount} menu/produk dan ${tCount} transaksi offline!`)
+      }
+      setTimeout(() => {
+        offlineBackupFootprint.value = null
+        restoreOfflineFeedback.value = null
+      }, 4000)
+      try {
+        const { useSyncPushStore } = await import('@/stores/syncPushStore')
+        void useSyncPushStore().pushNow().catch(() => null)
+      } catch {
+        // ignore
+      }
+    } else {
+      restoreOfflineFeedback.value = {
+        type: 'error',
+        message: res.message || 'Gagal memulihkan data offline.',
+      }
+      setFeedback('error', res.message || 'Gagal memulihkan data offline.')
+    }
+  } catch (err) {
+    const msg = 'Gagal memulihkan data: ' + (err?.message || err)
+    restoreOfflineFeedback.value = { type: 'error', message: msg }
+    setFeedback('error', msg)
+  } finally {
+    isRestoringOffline.value = false
+  }
+}
+
+onMounted(() => {
+  void checkOfflineBackup()
+})
+
+watch(() => cloudLinked.value, () => {
+  void checkOfflineBackup()
+})
 
 async function handleClearCache() {
   isClearingCache.value = true
@@ -1095,6 +1185,37 @@ async function handleRestoreFileChange(event) {
               Logout / Putuskan
             </BaseButton>
           </div>
+
+          <!-- Offline Recovery in Akun Cloud -->
+          <div
+            v-if="cloudLinked && offlineBackupFootprint && (offlineBackupFootprint.products > 0 || offlineBackupFootprint.transactions > 0)"
+            class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+            data-testid="settings-offline-recovery-banner"
+          >
+            <div class="flex items-start gap-3">
+              <AppIcon name="alert-circle" class="mt-0.5 size-5 shrink-0 text-amber-600" />
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-semibold">Ditemukan Data Offline Tersimpan</p>
+                <p class="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-300">
+                  Perangkat ini memiliki {{ offlineBackupFootprint.products }} produk dan {{ offlineBackupFootprint.transactions }} transaksi dari mode offline sebelum login.
+                </p>
+                <div v-if="restoreOfflineFeedback" class="mt-2 text-xs font-semibold" :class="restoreOfflineFeedback.type === 'success' ? 'text-emerald-700 dark:text-emerald-300' : 'text-danger'">
+                  {{ restoreOfflineFeedback.message }}
+                </div>
+                <div v-else class="mt-3 flex flex-wrap gap-2">
+                  <BaseButton
+                    size="sm"
+                    variant="primary"
+                    :loading="isRestoringOffline"
+                    @click="handleRestoreOfflineDataToCloud"
+                  >
+                    <AppIcon name="download" class="mr-1.5 size-4" />
+                    Pulihkan Data Offline ke Akun Cloud Ini
+                  </BaseButton>
+                </div>
+              </div>
+            </div>
+          </div>
           <p
             v-if="!isCashier && isPremium"
             class="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
@@ -1347,20 +1468,72 @@ async function handleRestoreFileChange(event) {
 
     <BaseModal
       :open="showDisconnectConfirm"
-      title="Putuskan Cloud"
+      title="Konfirmasi Logout Cloud"
       @close="showDisconnectConfirm = false"
     >
       <div class="space-y-4" data-testid="settings-disconnect-modal">
-        <p class="text-sm text-ink-secondary">
-          Apakah Anda yakin ingin memutuskan akun Cloud? Sesi Cloud akan diputuskan dan seluruh data
-          cache lokal (menu produk, transaksi, riwayat kas, dan shift) akan dibersihkan agar data
-          tidak tumpang tindih saat login dengan akun lain.
+        <div
+          v-if="pendingLogoutCount > 0"
+          class="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          <div class="flex items-start gap-2.5">
+            <AppIcon name="alert-triangle" class="mt-0.5 size-5 shrink-0 text-amber-600" />
+            <div class="min-w-0 flex-1 text-xs">
+              <p class="font-bold text-amber-900 dark:text-amber-100">
+                Perhatian: Terdapat {{ pendingLogoutCount }} data belum tersinkron ke server!
+              </p>
+              <p class="mt-1 leading-relaxed text-amber-800 dark:text-amber-300">
+                Jika Anda membersihkan data saat logout, transaksi yang belum terkirim ini akan hilang dari HP. Anda dapat tetap logout sambil mempertahankan data di perangkat.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <p v-else class="text-sm text-ink-secondary">
+          Apakah Anda yakin ingin logout dari akun Cloud? Sesi Cloud akan diakhiri.
         </p>
-        <div class="flex flex-wrap gap-2">
+
+        <div v-if="pendingLogoutCount > 0" class="flex flex-col gap-2 pt-1">
+          <BaseButton
+            variant="primary"
+            data-testid="settings-disconnect-preserve"
+            @click="confirmDisconnect({ preserveLocalData: true })"
+          >
+            Tetap Logout (Simpan Data di HP)
+          </BaseButton>
+          <BaseButton
+            variant="secondary"
+            data-testid="settings-disconnect-go-sync"
+            @click="goToSync"
+          >
+            Periksa & Kirim di Halaman Sinkron
+          </BaseButton>
+          <div class="flex items-center justify-between pt-1">
+            <BaseButton
+              variant="ghost"
+              size="sm"
+              class="text-xs text-danger hover:bg-danger/10"
+              data-testid="settings-disconnect-confirm"
+              @click="confirmDisconnect({ preserveLocalData: false })"
+            >
+              Putuskan & Hapus Data
+            </BaseButton>
+            <BaseButton
+              variant="ghost"
+              size="sm"
+              data-testid="settings-disconnect-cancel"
+              @click="showDisconnectConfirm = false"
+            >
+              Batal
+            </BaseButton>
+          </div>
+        </div>
+
+        <div v-else class="flex flex-wrap gap-2">
           <BaseButton
             variant="danger"
             data-testid="settings-disconnect-confirm"
-            @click="confirmDisconnect"
+            @click="confirmDisconnect({ preserveLocalData: false })"
           >
             Putuskan
           </BaseButton>

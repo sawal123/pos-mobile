@@ -16,6 +16,9 @@ import { mapOutboxEntries } from '@/services/sync/contractMapper'
 import { createSyncPullService } from '@/services/sync/syncPullService'
 import { createSyncQueueService } from '@/services/sync/syncQueueService'
 import { createSyncIdentityRegistry } from '@/services/sync/syncIdentityRegistry'
+import { createSyncChangeTracker } from '@/services/sync/syncTracker'
+import { SYNC_ENTITY_TYPES, SYNC_OPERATIONS } from '@/services/sync/syncConstants'
+import { classifyOutboxEntryForPolicy, SYNC_PUSH_MODE_CASHIER_SAFE } from '@/services/sync/syncCapabilityPolicy'
 
 describe('Product Variants Feature - Mobile POS', () => {
   let pinia
@@ -512,5 +515,185 @@ describe('Product Variants Feature - Mobile POS', () => {
     await upgradeBtn.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('subscription')
+  })
+
+  it('9. variantStore operations are tracked by syncTracker in Cloud mode', async () => {
+    const businessStore = useBusinessStore()
+    businessStore.setBusiness({
+      name: 'Kedai Kopi Cloud',
+      mode: 'cloud',
+    })
+
+    const queueService = createSyncQueueService({ adapter: memoryAdapter })
+    const tracker = createSyncChangeTracker({
+      pinia,
+      queueService,
+      stores: { businessStore, variantStore, productStore },
+    })
+
+    const testSyncId = '11111111-2222-4333-8444-555555555555'
+    variantStore.upsertGroup({
+      id: testSyncId,
+      syncId: testSyncId,
+      name: 'Topping Sync Test',
+      selectionType: 'multiple',
+      isRequired: false,
+      options: [
+        { id: '22222222-3333-4444-8555-666666666666', name: 'Extra Boba', priceAdjustment: 4000 },
+      ],
+    })
+
+    const items = await queueService.listPending()
+    const variantItem = items.find((it) => it.entityType === SYNC_ENTITY_TYPES.VARIANT_GROUP)
+    expect(variantItem).toBeDefined()
+    expect(variantItem.operation).toBe(SYNC_OPERATIONS.UPSERT)
+    expect(variantItem.payload.name).toBe('Topping Sync Test')
+
+    // Remove group
+    variantStore.removeGroup(testSyncId)
+    const itemsAfterDelete = await queueService.listPending()
+    const deleteItem = itemsAfterDelete.find(
+      (it) => it.entityType === SYNC_ENTITY_TYPES.VARIANT_GROUP && it.operation === SYNC_OPERATIONS.DELETE,
+    )
+    expect(deleteItem).toBeDefined()
+    expect(deleteItem.entityId).toBe(testSyncId)
+
+    tracker.dispose()
+  })
+
+  it('10. mapOutboxEntries maps variant_groups and product.variant_group_sync_ids into changes payload', async () => {
+    const vgSyncId = '11111111-2222-4333-8444-555555555555'
+    const optSyncId = '22222222-3333-4444-8555-666666666666'
+    const prodSyncId = '33333333-4444-4555-8666-777777777777'
+
+    const entries = [
+      {
+        id: 'q-vg-1',
+        entityType: SYNC_ENTITY_TYPES.VARIANT_GROUP,
+        entityId: vgSyncId,
+        operation: SYNC_OPERATIONS.UPSERT,
+        payload: {
+          id: vgSyncId,
+          syncId: vgSyncId,
+          name: 'Ukuran Cup',
+          selectionType: 'single',
+          isRequired: true,
+          options: [
+            { id: optSyncId, syncId: optSyncId, name: 'Large', priceAdjustment: 5000, isDefault: true },
+          ],
+        },
+      },
+      {
+        id: 'q-prod-1',
+        entityType: SYNC_ENTITY_TYPES.PRODUCT,
+        entityId: prodSyncId,
+        operation: SYNC_OPERATIONS.UPSERT,
+        payload: {
+          id: prodSyncId,
+          name: 'Ice Tea Special',
+          price: 15000,
+          isActive: true,
+          variantGroupIds: [vgSyncId],
+        },
+      },
+      {
+        id: 'q-vg-del',
+        entityType: SYNC_ENTITY_TYPES.VARIANT_GROUP,
+        entityId: vgSyncId,
+        operation: SYNC_OPERATIONS.DELETE,
+      },
+    ]
+
+    const result = await mapOutboxEntries(entries, { adapter: memoryAdapter })
+    expect(result.changes.variant_groups).toHaveLength(1)
+    expect(result.changes.variant_groups[0].sync_id).toBe(vgSyncId)
+    expect(result.changes.variant_groups[0].name).toBe('Ukuran Cup')
+    expect(result.changes.variant_groups[0].options).toHaveLength(1)
+    expect(result.changes.variant_groups[0].options[0].name).toBe('Large')
+    expect(result.changes.variant_groups[0].options[0].price_adjustment).toBe(5000)
+
+    expect(result.changes.products).toHaveLength(1)
+    expect(result.changes.products[0].variant_group_sync_ids).toEqual([vgSyncId])
+
+    expect(result.changes.deletions).toHaveLength(1)
+    expect(result.changes.deletions[0].entity).toBe('variant_groups')
+    expect(result.changes.deletions[0].sync_id).toBe(vgSyncId)
+  })
+
+  it('11. Cashier role restricts variant_group outbox mutations', () => {
+    const policy = {
+      pushMode: SYNC_PUSH_MODE_CASHIER_SAFE,
+      role: 'cashier',
+    }
+    const entry = {
+      id: 'q-vg-1',
+      entityType: SYNC_ENTITY_TYPES.VARIANT_GROUP,
+      entityId: '11111111-2222-4333-8444-555555555555',
+      operation: SYNC_OPERATIONS.UPSERT,
+    }
+    const decision = classifyOutboxEntryForPolicy(entry, policy)
+    expect(decision.action).toBe('restrict')
+    expect(decision.code).toBe('CASHIER_ENTITY_DENIED')
+  })
+
+  it('12. ProductVariantSheet properly calculates total price and emits options with syncId', async () => {
+    const wrapper = mount(ProductVariantSheet, {
+      props: {
+        open: true,
+        product: { id: 'p1', name: 'Es Kopi Susu', price: 18000 },
+        variantGroups: [
+          {
+            syncId: 'vg-size',
+            name: 'Ukuran',
+            selectionType: 'single',
+            isRequired: true,
+            options: [
+              { syncId: 'opt-reg', name: 'Regular', priceAdjustment: 0 },
+              { syncId: 'opt-lrg', name: 'Large', priceAdjustment: 5000, isDefault: true },
+            ],
+          },
+        ],
+      },
+    })
+
+    await flushPromises()
+    expect(wrapper.text().replace(/\u00A0/g, ' ')).toContain('Rp 23.000')
+
+    const confirmBtn = wrapper.find('[data-testid="confirm-variant-button"]')
+    expect(confirmBtn.exists()).toBe(true)
+    await confirmBtn.trigger('click')
+
+    const emitted = wrapper.emitted('confirm')
+    expect(emitted).toBeTruthy()
+    expect(emitted[0][0].selectedOptions).toHaveLength(1)
+    expect(emitted[0][0].selectedOptions[0].name).toBe('Large')
+    expect(emitted[0][0].selectedOptions[0].priceAdjustment).toBe(5000)
+  })
+
+  it('13. cartStore.loadOrderForEditing preserves variant_summary and variants_snapshot and subtotal', () => {
+    const tx = {
+      id: 'tx-v1',
+      invoiceNumber: 'INV-001',
+      orderStatus: 'Proses',
+      items: [
+        {
+          productId: 'prod-latte',
+          name: 'Iced Latte',
+          price: 25000,
+          qty: 2,
+          variant_summary: 'Large (+Rp 5.000)',
+          variants_snapshot: [
+            { syncId: 'opt-lrg', name: 'Large', price_adjustment: 5000 },
+          ],
+        },
+      ],
+    }
+
+    cartStore.loadOrderForEditing(tx)
+    expect(cartStore.items).toHaveLength(1)
+    expect(cartStore.items[0].price).toBe(25000)
+    expect(cartStore.items[0].variant_summary).toBe('Large (+Rp 5.000)')
+    expect(cartStore.items[0].variants_snapshot).toHaveLength(1)
+    expect(cartStore.subtotal).toBe(50000)
   })
 })

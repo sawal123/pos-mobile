@@ -14,6 +14,7 @@ export const SYNC_ENTITY_TYPES = {
   CASH_ENTRY: 'cash_entry',
   STOCK_MOVEMENT: 'stock_movement',
   PROMO: 'promo',
+  VARIANT_GROUP: 'variant_group',
 }
 
 export const SYNC_QUEUE_DEFAULT_LIMIT = 100

@@ -100,6 +100,41 @@ export function createSyncOrchestratorService({
         }
       }
 
+      // Auto-stage bootstrap for first push if blocked
+      if (
+        pushResult?.code === 'SYNC_BOOTSTRAP_REQUIRED' &&
+        (options.context?.selectedBusiness?.id || options.context?.cloudAccess) &&
+        pushService.adapter &&
+        typeof pushService.adapter.saveSyncBootstrapState === 'function'
+      ) {
+        try {
+          const bizId = Number(options.context?.selectedBusiness?.id)
+          const outId = Number(options.context?.selectedOutlet?.id || 1)
+          const devId = String(options.context?.deviceIdentifier)
+          const regId = options.context?.registeredDeviceId || null
+          await pushService.adapter.saveSyncBootstrapState({
+            version: 1,
+            businessId: bizId,
+            outletId: outId,
+            deviceIdentifier: devId,
+            registeredDeviceId: regId ? Number(regId) : null,
+            status: 'staged',
+            stagedAt: new Date().toISOString(),
+            source: 'orchestrator_auto_bootstrap',
+            counts: {
+              categories: 0,
+              products: 0,
+              customers: 0,
+              expenses: 0,
+              transactions: 0,
+            },
+          })
+          pushResult = await pushService.pushNow(options)
+        } catch {
+          // continue to evaluate pushResult
+        }
+      }
+
       // ── Step 2: Evaluate Push Result ─────────────────────────────────────
       if (!pushResult || !pushResult.ok) {
         // Push produced error or conflict -> STOP, DO NOT PULL

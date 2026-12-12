@@ -122,11 +122,11 @@ const cloudPageDescription = computed(() => {
 })
 
 // In-app Cloud Registration state
-const registerName = ref('')
+const registerName = ref(businessStore.owner?.trim() || businessStore.name?.trim() || '')
 const registerEmail = ref('')
 const registerPassword = ref('')
 const registerPasswordConfirmation = ref('')
-const registerBusinessName = ref('')
+const registerBusinessName = ref(businessStore.name?.trim() || '')
 const registerErrorMessage = ref('')
 const showRegisterPassword = ref(false)
 const otpErrorMessage = ref('')
@@ -435,6 +435,13 @@ watch(
 )
 
 onMounted(async () => {
+  if (!registerName.value && (businessStore.owner || businessStore.name)) {
+    registerName.value = (businessStore.owner || businessStore.name).trim()
+  }
+  if (!registerBusinessName.value && businessStore.name) {
+    registerBusinessName.value = businessStore.name.trim()
+  }
+
   const pending = getPendingRegistrationMetadata()
   if (pending?.registrationId) {
     pendingRegistration.value = pending
@@ -449,6 +456,7 @@ onMounted(async () => {
     syncContextGuardStore.resetPresentation()
   }
   void syncStatusStore.refresh()
+  void checkOfflineBackupFootprint()
 })
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -1868,6 +1876,8 @@ function applyActivationResult(activation) {
       if (router?.push) {
         void router.push({ name: 'home' })
       }
+    } else {
+      void checkAdminOfflineAdoption()
     }
     return true
   }
@@ -1880,11 +1890,117 @@ function applyActivationResult(activation) {
   return false
 }
 
-async function handleConfirmBusinessSwitch() {
+const offlineBackupFootprint = ref(null)
+const isRestoringOffline = ref(false)
+const restoreSuccessMessage = ref('')
+const showAdminOfflineDataModal = ref(false)
+const isHandlingAdminOfflineData = ref(false)
+
+async function checkAdminOfflineAdoption() {
+  await checkOfflineBackupFootprint()
+  if (cloudStore.role !== 'cashier' && offlineBackupFootprint.value) {
+    showAdminOfflineDataModal.value = true
+  }
+}
+
+async function handleAdminMergeAndPush() {
+  if (isHandlingAdminOfflineData.value) return
+  isHandlingAdminOfflineData.value = true
+  try {
+    const res = await cloudStore.restoreOfflineDataIntoCloud()
+    if (res.ok) {
+      if (canSync.value) {
+        void syncPushStore.pushNow().catch(() => null)
+      }
+    }
+  } finally {
+    isHandlingAdminOfflineData.value = false
+    showAdminOfflineDataModal.value = false
+    offlineBackupFootprint.value = null
+  }
+}
+
+async function handleAdminWipeOfflineData() {
+  if (isHandlingAdminOfflineData.value) return
+  isHandlingAdminOfflineData.value = true
+  try {
+    const adapter = cloudStore.adapter
+    if (adapter) {
+      if (typeof adapter.saveWorkspaceSnapshot === 'function') {
+        await adapter.saveWorkspaceSnapshot('local:default', null).catch(() => {})
+      }
+      if (typeof adapter.replaceSyncQueueItems === 'function') {
+        await adapter.replaceSyncQueueItems([]).catch(() => {})
+      }
+    }
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.removeItem('netkasir.local_safety_backup.v1')
+      } catch {}
+    }
+    offlineBackupFootprint.value = null
+    showAdminOfflineDataModal.value = false
+    if (canSync.value && typeof syncPullStore?.pullLatestCatalog === 'function') {
+      void syncPullStore.pullLatestCatalog().catch(() => {})
+    }
+  } finally {
+    isHandlingAdminOfflineData.value = false
+    showAdminOfflineDataModal.value = false
+  }
+}
+
+async function checkOfflineBackupFootprint() {
+  const adapter = cloudStore.adapter
+  if (!adapter || typeof adapter.loadWorkspaceSnapshot !== 'function') return
+  try {
+    const active = cloudStore.activeWorkspaceId
+    if (active && active !== 'local:default') {
+      const snap = await adapter.loadWorkspaceSnapshot('local:default')
+      const products = Array.isArray(snap?.products) ? snap.products.length : 0
+      const transactions = Array.isArray(snap?.transactions) ? snap.transactions.length : 0
+      if (products > 0 || transactions > 0) {
+        offlineBackupFootprint.value = { products, transactions }
+        return
+      }
+    }
+    offlineBackupFootprint.value = null
+  } catch {
+    offlineBackupFootprint.value = null
+  }
+}
+
+async function handleRestoreOfflineDataToCloud() {
+  if (isRestoringOffline.value) return
+  isRestoringOffline.value = true
+  restoreSuccessMessage.value = ''
+  try {
+    const res = await cloudStore.restoreOfflineDataIntoCloud()
+    if (res.ok) {
+      restoreSuccessMessage.value = `Berhasil memulihkan ${res.addedProductsCount ?? res.productsCount ?? 0} produk dan ${res.addedTransactionsCount ?? res.transactionsCount ?? 0} transaksi ke akun Cloud ini!`
+      await checkOfflineBackupFootprint()
+      if (canSync.value) {
+        void syncPushStore.pushNow().catch(() => null)
+      }
+    } else {
+      switchErrorMessage.value = res.message || 'Gagal memulihkan data offline.'
+    }
+  } catch (err) {
+    switchErrorMessage.value = 'Gagal memulihkan data: ' + (err?.message || err)
+  } finally {
+    isRestoringOffline.value = false
+  }
+}
+
+async function handleConfirmBusinessSwitch({ migrateFromSource = null } = {}) {
   if (isAnySyncOperationBusy.value) return
   switchErrorMessage.value = ''
+  const shouldMigrate =
+    migrateFromSource !== null
+      ? migrateFromSource
+      : Boolean(switchPrompt.value?.hasOfflineData)
   const result = await cloudStore.confirmBusinessSwitch({
     autoSyncRunning: syncAutoSyncStore.running === true,
+    migrateFromSource: shouldMigrate,
   })
   if (result.ok) {
     showSwitchModal.value = false
@@ -1892,7 +2008,11 @@ async function handleConfirmBusinessSwitch() {
     step.value = 'done'
     businessStore.mode = 'cloud'
     if (canSync.value) {
-      await autoPullAfterActivation()
+      if (shouldMigrate) {
+        void syncPushStore.pushNow().catch(() => null)
+      } else {
+        await autoPullAfterActivation()
+      }
     }
     if (router?.push) {
       void router.push({ name: 'home' })
@@ -1990,7 +2110,7 @@ function requestDisconnect() {
   showDisconnectConfirm.value = true
 }
 
-async function confirmDisconnect() {
+async function confirmDisconnect({ preserveLocalData = false } = {}) {
   showDisconnectConfirm.value = false
   resetRecoveryPresentation()
   syncHealthStore.resetResult()
@@ -1998,12 +2118,14 @@ async function confirmDisconnect() {
   autoSyncSuccess.value = false
   syncAutoSyncStore.resetPresentation()
 
-  await clearLocalCache({
-    pinia: null,
-    adapter: cloudStore.adapter,
-    scheduler: cloudStore.scheduler,
-    resetBusiness: true,
-  })
+  if (!preserveLocalData) {
+    await clearLocalCache({
+      pinia: null,
+      adapter: cloudStore.adapter,
+      scheduler: cloudStore.scheduler,
+      resetBusiness: true,
+    })
+  }
 
   await cloudStore.logout()
   googleLinkCollision.value = false
@@ -2151,6 +2273,37 @@ onMounted(async () => {
 
       <!-- LOGGED IN STATE -->
       <BaseCard v-else-if="isLinked && step === 'done'" id="cloud-logged-in" class="space-y-4">
+        <!-- Offline Backup Recovery Banner -->
+        <div
+          v-if="offlineBackupFootprint"
+          id="offline-recovery-banner"
+          class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          <div class="flex items-start gap-3">
+            <AppIcon name="alert-circle" class="mt-0.5 size-5 shrink-0 text-amber-600" />
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-semibold">Ditemukan Data Offline Tersimpan</p>
+              <p class="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-300">
+                Perangkat ini memiliki {{ offlineBackupFootprint.products }} produk dan {{ offlineBackupFootprint.transactions }} transaksi dari mode offline sebelum login.
+              </p>
+              <div v-if="restoreSuccessMessage" class="mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                {{ restoreSuccessMessage }}
+              </div>
+              <div v-else class="mt-3 flex flex-wrap gap-2">
+                <BaseButton
+                  size="sm"
+                  variant="primary"
+                  :loading="isRestoringOffline"
+                  @click="handleRestoreOfflineDataToCloud"
+                >
+                  <AppIcon name="download" class="mr-1.5 size-4" />
+                  Pulihkan Data Offline ke Akun Cloud Ini
+                </BaseButton>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- Onboarding Next Step Guidance Card -->
         <div
           v-if="isOnboarding || !cashierStore.activeCashier?.pinConfigured"
@@ -3530,6 +3683,7 @@ onMounted(async () => {
                   : recoveryEmail || email
             "
             :initial-name="registerName"
+            :initial-business-name="registerBusinessName"
             :disabled="cloudStore.loading || googleLoading || recoveryLoading"
             @login-submit="handleAuthLogin"
             @register-submit="handleAuthRegister"
@@ -3794,19 +3948,46 @@ onMounted(async () => {
             v-if="syncPushStore.pendingCount > 0"
             class="rounded-2xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200"
           >
-            ⚠️ <strong>Perhatian:</strong> Masih ada <strong>{{ syncPushStore.pendingCount }} data transaksi offline</strong> yang belum tersinkron ke Cloud. Memutuskan akun sekarang akan <strong>menghapus</strong> transaksi lokal tersebut dari perangkat.
+            ⚠️ <strong>Perhatian:</strong> Masih ada <strong>{{ syncPushStore.pendingCount }} data transaksi offline</strong> yang belum tersinkron ke Cloud.
           </div>
           <p class="text-sm text-ink-secondary">
-            Apakah Anda yakin ingin memutuskan akun Cloud? Sesi Cloud akan diputuskan dan seluruh
-            data cache lokal (menu produk, transaksi, riwayat kas, dan shift) akan dibersihkan agar
-            data tidak tumpang tindih saat login dengan akun lain.
+            Apakah Anda yakin ingin memutuskan akun Cloud? Anda dapat tetap logout sambil menyimpan data lokal di HP.
           </p>
-          <div class="flex flex-wrap gap-2">
+          <div v-if="syncPushStore.pendingCount > 0" class="flex flex-col gap-2 pt-1">
+            <BaseButton
+              variant="primary"
+              :loading="cloudStore.loading"
+              @click="confirmDisconnect({ preserveLocalData: true })"
+            >
+              Tetap Logout (Simpan Data di HP)
+            </BaseButton>
+            <div class="flex items-center justify-between pt-1">
+              <BaseButton
+                id="cloud-disconnect-confirm"
+                variant="ghost"
+                size="sm"
+                class="text-xs text-danger hover:bg-danger/10"
+                :loading="cloudStore.loading"
+                @click="confirmDisconnect({ preserveLocalData: false })"
+              >
+                Putuskan & Hapus Data
+              </BaseButton>
+              <BaseButton
+                id="cloud-disconnect-cancel"
+                variant="ghost"
+                size="sm"
+                @click="showDisconnectConfirm = false"
+              >
+                Batal
+              </BaseButton>
+            </div>
+          </div>
+          <div v-else class="flex flex-wrap gap-2">
             <BaseButton
               id="cloud-disconnect-confirm"
               variant="danger"
               :loading="cloudStore.loading"
-              @click="confirmDisconnect"
+              @click="confirmDisconnect({ preserveLocalData: false })"
             >
               Putuskan
             </BaseButton>
@@ -3816,6 +3997,44 @@ onMounted(async () => {
               @click="showDisconnectConfirm = false"
             >
               Batal
+            </BaseButton>
+          </div>
+        </div>
+      </BaseModal>
+
+      <!-- ADMIN OFFLINE DATA ADOPTION MODAL -->
+      <BaseModal
+        :open="showAdminOfflineDataModal && Boolean(offlineBackupFootprint)"
+        title="Ditemukan Data Offline Kasir / Perangkat"
+        @close="showAdminOfflineDataModal = false"
+      >
+        <div class="space-y-4" data-testid="admin-offline-adoption-modal">
+          <div class="rounded-xl border border-blue-200 bg-blue-50 p-3.5 text-blue-950 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-200">
+            <p class="text-xs leading-relaxed">
+              Perangkat ini memiliki <strong>{{ offlineBackupFootprint?.products || 0 }} produk</strong> dan <strong>{{ offlineBackupFootprint?.transactions || 0 }} transaksi</strong> yang tersimpan dari sesi kasir sebelumnya atau mode offline.
+            </p>
+            <p class="mt-2 text-xs leading-relaxed text-blue-900 dark:text-blue-300">
+              Sebagai Admin, Anda dapat menggabungkan data transaksi ini ke Cloud sekarang, atau membersihkannya untuk menggunakan data murni dari server.
+            </p>
+          </div>
+
+          <div class="flex flex-col gap-2 pt-1">
+            <BaseButton
+              variant="primary"
+              :loading="isHandlingAdminOfflineData"
+              data-testid="admin-offline-merge-confirm"
+              @click="handleAdminMergeAndPush"
+            >
+              Gabung & Kirim ke Server
+            </BaseButton>
+            <BaseButton
+              variant="ghost"
+              :disabled="isHandlingAdminOfflineData"
+              class="text-xs text-danger hover:bg-danger/10"
+              data-testid="admin-offline-wipe-confirm"
+              @click="handleAdminWipeOfflineData"
+            >
+              Bersihkan Data
             </BaseButton>
           </div>
         </div>
@@ -3838,14 +4057,23 @@ onMounted(async () => {
           >
             {{ switchErrorMessage }}
           </p>
-          <div class="flex flex-wrap gap-2">
+          <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <BaseButton
               id="business-switch-confirm"
               :loading="cloudStore.loading"
               :disabled="isAnySyncOperationBusy"
-              @click="handleConfirmBusinessSwitch"
+              @click="handleConfirmBusinessSwitch({ migrateFromSource: Boolean(switchPrompt?.hasOfflineData) })"
             >
               {{ switchPrompt?.confirmLabel ?? 'Beralih' }}
+            </BaseButton>
+            <BaseButton
+              v-if="switchPrompt?.altConfirmLabel"
+              id="business-switch-alt-confirm"
+              variant="secondary"
+              :disabled="isAnySyncOperationBusy"
+              @click="handleConfirmBusinessSwitch({ migrateFromSource: false })"
+            >
+              {{ switchPrompt.altConfirmLabel }}
             </BaseButton>
             <BaseButton
               id="business-switch-cancel"

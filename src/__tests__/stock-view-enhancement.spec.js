@@ -200,7 +200,7 @@ describe('StockView UI/UX Enhancement', () => {
     expect(wrapper.text()).toContain('50 → 60 kg (+10)')
 
     // Submit adjustment
-    const saveBtn = wrapper.findAll('button').find((b) => b.text() === 'Simpan Perubahan')
+    const saveBtn = wrapper.findAll('button').find((b) => b.text() === 'Simpan')
     expect(saveBtn).toBeTruthy()
     await saveBtn.trigger('click')
     await flushPromises()

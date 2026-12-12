@@ -70,7 +70,8 @@ const itemsPreview = computed(() => {
     .map((item) => {
       const name = item.name || item.product_name || item.serviceName || 'Item'
       const qty = Number(item.qty ?? item.quantity) || 1
-      return `${name} (${qty}x)`
+      const variant = item.variant_summary || item.variantSummary
+      return variant ? `${name} (${variant}) (${qty}x)` : `${name} (${qty}x)`
     })
     .join(', ')
 })

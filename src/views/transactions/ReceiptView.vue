@@ -247,12 +247,12 @@ async function handlePrint() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-xl space-y-4 pb-48 md:pb-40 print:max-w-none print:space-y-0 print:pb-0">
+  <div class="mx-auto max-w-5xl space-y-4 pb-12 md:pb-8 print:max-w-none print:space-y-0 print:pb-0">
     <!-- Top Navigation Bar (Hidden during print) -->
     <div class="flex items-center justify-between gap-3 print:hidden">
       <button
         type="button"
-        class="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-zinc-200"
+        class="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-zinc-200"
         @click="router.back()"
       >
         <svg class="h-4 w-4 text-ink-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -261,57 +261,98 @@ async function handlePrint() {
         <span>Kembali</span>
       </button>
 
-      <button
-        type="button"
-        class="inline-flex items-center gap-1.5 rounded-xl border border-primary/25 bg-primary/10 px-3 py-2 text-xs font-semibold text-primary transition hover:bg-primary/15 active:scale-95 cursor-pointer"
-        @click="router.push('/pos')"
-      >
-        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <line x1="12" y1="5" x2="12" y2="19" />
-          <line x1="5" y1="12" x2="19" y2="12" />
-        </svg>
-        <span>Transaksi Baru</span>
-      </button>
+      <div class="flex items-center gap-2">
+        <!-- Quick top print button on mobile so kasir can print instantly without scrolling -->
+        <button
+          type="button"
+          class="inline-flex md:hidden items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-primary-hover active:scale-95 cursor-pointer disabled:opacity-50"
+          :disabled="isPrinting"
+          @click="handlePrint"
+        >
+          <svg
+            v-if="isPrinting"
+            class="h-3.5 w-3.5 animate-spin"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3.5" />
+            <path class="opacity-80" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+          </svg>
+          <svg
+            v-else
+            class="h-3.5 w-3.5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <polyline points="6 9 6 2 18 2 18 9" />
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+            <rect x="6" y="14" width="12" height="8" />
+          </svg>
+          <span>{{ isPrinting ? 'Mencetak...' : 'Print' }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-xl border border-primary/25 bg-primary/10 px-3.5 py-2 text-xs font-semibold text-primary transition hover:bg-primary/15 active:scale-95 cursor-pointer"
+          @click="router.push('/pos')"
+        >
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+          <span>Transaksi Baru</span>
+        </button>
+      </div>
     </div>
 
-    <!-- Void Notice Banner (if voided) -->
-    <div
-      v-if="isVoided"
-      class="rounded-2xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 dark:bg-rose-950/40 dark:border-rose-900/60 dark:text-rose-300 print:hidden"
-      data-testid="badge-void-notice"
-    >
-      <p class="font-bold">⚠️ Transaksi Telah Dibatalkan (Void)</p>
-      <p v-if="transaction?.voidReason" class="mt-0.5 text-[11px] italic">
-        Alasan: {{ transaction.voidReason }}
-      </p>
-    </div>
-
-    <!-- Thermal Paper Receipt Preview -->
-    <ReceiptContent
-      v-if="transaction"
-      :transaction="transaction"
-      :business="business"
-      :receipt-settings="effectiveReceiptSettings"
-      :is-free="isFree"
-    />
-
-    <BaseCard v-else>
-      <p class="text-sm text-ink-secondary">Transaksi tidak ditemukan.</p>
-    </BaseCard>
-
-    <!-- Floating Print Control Card ("ngambang" above bottom navigation) -->
-    <div
-      v-if="transaction"
-      class="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+4.85rem)] z-30 px-3 md:bottom-6 md:px-0 pointer-events-none print:hidden"
-    >
-      <div class="mx-auto max-w-xl pointer-events-auto">
+    <!-- Responsive Layout: 2 Columns on Tablet / Desktop (md:), Stacked on Mobile -->
+    <div class="grid grid-cols-1 md:grid-cols-[1fr_360px] lg:grid-cols-[1fr_380px] items-start gap-5">
+      <!-- Left Column: Receipt Content (Clean, Uncovered Preview) -->
+      <div class="min-w-0 space-y-4">
+        <!-- Void Notice Banner (if voided) -->
         <div
-          class="space-y-3 rounded-2xl md:rounded-3xl border border-zinc-200/90 bg-white/95 p-3.5 sm:p-4 shadow-[0_12px_36px_rgba(15,19,31,0.18)] backdrop-blur-xl dark:border-slate-700/80 dark:bg-[#1B2133]/96 dark:shadow-[0_16px_40px_rgba(0,0,0,0.65)]"
+          v-if="isVoided"
+          class="rounded-2xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 dark:bg-rose-950/40 dark:border-rose-900/60 dark:text-rose-300 print:hidden"
+          data-testid="badge-void-notice"
+        >
+          <p class="font-bold">⚠️ Transaksi Telah Dibatalkan (Void)</p>
+          <p v-if="transaction?.voidReason" class="mt-0.5 text-[11px] italic">
+            Alasan: {{ transaction.voidReason }}
+          </p>
+        </div>
+
+        <!-- Thermal Paper Receipt Preview -->
+        <ReceiptContent
+          v-if="transaction"
+          :transaction="transaction"
+          :business="business"
+          :receipt-settings="effectiveReceiptSettings"
+          :is-free="isFree"
+        />
+
+        <BaseCard v-else>
+          <p class="text-sm text-ink-secondary">Transaksi tidak ditemukan.</p>
+        </BaseCard>
+      </div>
+
+      <!-- Right Column (Tablet/Desktop) & Below Receipt (Mobile): Print Control Panel -->
+      <div
+        v-if="transaction"
+        class="w-full md:sticky md:top-4 print:hidden"
+      >
+        <div
+          class="space-y-3 rounded-2xl md:rounded-3xl border border-zinc-200/90 bg-white/95 p-4 shadow-sm md:shadow-md dark:border-slate-700/80 dark:bg-[#1B2133]/96"
           data-testid="receipt-printer-bar"
         >
           <!-- Printer Selector Row -->
-          <div class="flex items-center justify-between gap-3">
-            <div class="flex min-w-0 items-center gap-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex min-w-0 flex-1 items-center gap-2.5">
               <div
                 class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
                 :class="
@@ -351,7 +392,7 @@ async function handlePrint() {
                 </svg>
               </div>
 
-              <div class="min-w-0">
+              <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5">
                   <p class="truncate text-xs font-bold text-ink-primary dark:text-white">
                     {{ selectedPrinterLabel }}
@@ -377,7 +418,7 @@ async function handlePrint() {
             </div>
 
             <!-- Quick Bluetooth Printer Selector & Paper Size on Android -->
-            <div v-if="isNativePrinter" class="flex shrink-0 items-center gap-1.5">
+            <div v-if="isNativePrinter" class="flex shrink-0 items-center gap-1.5 ml-auto">
               <div class="inline-flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 dark:border-slate-700 dark:bg-slate-800">
                 <button
                   v-for="width in SUPPORTED_PAPER_WIDTHS"

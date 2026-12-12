@@ -80,6 +80,18 @@ const uiStatus = computed(() =>
   }),
 )
 
+const displayLabel = computed(() => {
+  if (
+    uiStatus.value.status === SYNC_UI_RECOVERY_REQUIRED ||
+    uiStatus.value.status === SYNC_UI_RECONCILIATION_REQUIRED ||
+    uiStatus.value.status === SYNC_UI_CLEANUP_FAILED
+  ) {
+    const count = statusStore.pendingCount || syncPushStore.pendingCount || 0
+    return count > 0 ? `${count} Menunggu` : 'Menyinkronkan...'
+  }
+  return uiStatus.value.label
+})
+
 const badgeStyles = computed(() => {
   switch (uiStatus.value.status) {
     case SYNC_UI_SYNCING:
@@ -222,7 +234,7 @@ watch(
       :class="badgeStyles.dot"
       aria-hidden="true"
     />
-    <span class="truncate max-w-[130px]">{{ uiStatus.label }}</span>
+    <span class="truncate max-w-[130px]">{{ displayLabel }}</span>
   </button>
 
   <SyncPendingDetailsModal v-model="showPendingModal" />

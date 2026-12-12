@@ -116,14 +116,40 @@ export const useSyncPushStore = defineStore('syncPush', () => {
         }
       }
 
+      let effectiveDeviceId = cloudStore.deviceIdentifier
+      if (!effectiveDeviceId && typeof cloudStore.ensureDeviceIdentifier === 'function') {
+        try {
+          effectiveDeviceId = await cloudStore.ensureDeviceIdentifier()
+        } catch {
+          // ignore
+        }
+      }
+      if (!effectiveDeviceId) {
+        const activeAdapter = _adapter || _pushService?.adapter || cloudStore?.adapter?.value || cloudStore?.adapter
+        if (activeAdapter && typeof activeAdapter.loadDeviceIdentifier === 'function') {
+          try {
+            effectiveDeviceId = await activeAdapter.loadDeviceIdentifier()
+          } catch {
+            // ignore
+          }
+        }
+      }
+
       const resolvedContext = options.context ?? {
         user: cloudStore.user,
-        selectedBusiness: cloudStore.selectedBusiness,
-        selectedOutlet: cloudStore.selectedOutlet,
+        selectedBusiness: cloudStore.selectedBusiness
+          ? { ...cloudStore.selectedBusiness, id: Number(cloudStore.selectedBusiness.id) }
+          : null,
+        selectedOutlet: cloudStore.selectedOutlet
+          ? { ...cloudStore.selectedOutlet, id: Number(cloudStore.selectedOutlet.id) }
+          : null,
         cloudAccess: cloudStore.isOperationalCloudAccess,
-        deviceIdentifier: cloudStore.deviceIdentifier,
+        deviceIdentifier: effectiveDeviceId,
         registeredDeviceId: cloudStore.registeredDeviceId,
-        role: cloudStore.role,
+        ...(cloudStore.role != null ? { role: cloudStore.role } : {}),
+        ...(cloudStore.requireDeviceRegistration === true
+          ? { requireDeviceRegistration: true }
+          : {}),
         syncCapabilities: cloudStore.syncCapabilities,
         capabilityState: cloudStore.capabilityState,
       }
@@ -132,6 +158,63 @@ export const useSyncPushStore = defineStore('syncPush', () => {
         ...options,
         context: resolvedContext,
       })
+
+      // Auto-stage bootstrap when first cloud push is blocked by missing bootstrap state
+      if (
+        !result.ok &&
+        result.code === 'SYNC_BOOTSTRAP_REQUIRED' &&
+        !options._autoBootstrapped &&
+        (cloudStore.isOperationalCloudAccess || resolvedContext?.cloudAccess) &&
+        (cloudStore.selectedBusiness?.id || resolvedContext?.selectedBusiness?.id)
+      ) {
+        const activeAdapter = _adapter || _pushService?.adapter || cloudStore?.adapter?.value || cloudStore?.adapter
+        if (activeAdapter && typeof activeAdapter.saveSyncBootstrapState === 'function') {
+          try {
+            const bizId = Number(cloudStore.selectedBusiness?.id || resolvedContext?.selectedBusiness?.id)
+            const outId = Number(cloudStore.selectedOutlet?.id || resolvedContext?.selectedOutlet?.id || 1)
+            let devId = resolvedContext?.deviceIdentifier || cloudStore.deviceIdentifier
+            if (!devId || devId === 'null' || devId === 'undefined') {
+              if (activeAdapter && typeof activeAdapter.loadDeviceIdentifier === 'function') {
+                devId = await activeAdapter.loadDeviceIdentifier().catch(() => null)
+              }
+            }
+            if (devId && devId !== 'null' && devId !== 'undefined') {
+              await activeAdapter.saveSyncBootstrapState({
+                version: 1,
+                businessId: bizId,
+                outletId: outId,
+                deviceIdentifier: String(devId).trim(),
+                registeredDeviceId: regId ? Number(regId) : null,
+                status: 'staged',
+                stagedAt: new Date().toISOString(),
+                source: 'push_store_auto_bootstrap',
+                counts: {
+                  categories: 0,
+                  products: 0,
+                  customers: 0,
+                  expenses: 0,
+                  transactions: 0,
+                },
+              })
+            }
+            const retryResult = await _pushService.pushNow({
+              ...options,
+              context: resolvedContext,
+              _autoBootstrapped: true,
+            })
+            lastResult.value = retryResult
+            if (retryResult.ok) {
+              lastError.value = null
+            } else {
+              lastError.value = retryResult.error?.message ?? retryResult.message ?? 'Sync push failed'
+            }
+            pendingCount.value = retryResult.remaining ?? (await _pushService.queueService.countPending())
+            return retryResult
+          } catch (e) {
+            console.warn('Auto-stage bootstrap retry failed:', e)
+          }
+        }
+      }
 
       // INT-02: the push service itself refreshes role + sync_capabilities via
       // its shared `onAuthorizationRejected` hook when a 403 requires it, so
@@ -274,11 +357,47 @@ export const useSyncPushStore = defineStore('syncPush', () => {
     }
 
     try {
-      const { backfillUnsyncedTransactions } = await import('@/services/sync/syncBackfillService')
-      const count = await backfillUnsyncedTransactions({
+      const { backfillUnsyncedOfflineData } = await import('@/services/sync/syncBackfillService')
+      const result = await backfillUnsyncedOfflineData({
         queueService,
         adapter,
       })
+      const count = result?.total ?? result?.transactionsCount ?? 0
+
+      if (adapter && typeof adapter.saveSyncBootstrapState === 'function') {
+        try {
+          const existingPushBinding = typeof adapter.loadSyncPushBinding === 'function'
+            ? await adapter.loadSyncPushBinding()
+            : null
+          let devId = cloudStore.deviceIdentifier
+          if (!devId || devId === 'null' || devId === 'undefined') {
+            if (adapter && typeof adapter.loadDeviceIdentifier === 'function') {
+              devId = await adapter.loadDeviceIdentifier().catch(() => null)
+            }
+          }
+          if (!existingPushBinding && cloudStore.selectedBusiness?.id && devId && devId !== 'null' && devId !== 'undefined') {
+            await adapter.saveSyncBootstrapState({
+              version: 1,
+              businessId: Number(cloudStore.selectedBusiness.id),
+              outletId: Number(cloudStore.selectedOutlet?.id || 1),
+              deviceIdentifier: String(devId).trim(),
+              registeredDeviceId: cloudStore.registeredDeviceId ? Number(cloudStore.registeredDeviceId) : null,
+              status: 'staged',
+              stagedAt: new Date().toISOString(),
+              source: 'requeue_offline',
+              counts: {
+                categories: 0,
+                products: 0,
+                customers: 0,
+                expenses: 0,
+                transactions: 0,
+              },
+            })
+          }
+        } catch (e) {
+          console.warn('Auto-stage bootstrap on requeue failed:', e)
+        }
+      }
 
       await refreshPendingCount()
       const { useSyncStatusStore } = await import('@/stores/syncStatusStore')

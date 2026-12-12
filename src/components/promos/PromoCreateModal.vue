@@ -70,7 +70,17 @@ function populateForm() {
     name.value = props.promo.name || ''
     code.value = props.promo.code || ''
     discountType.value = props.promo.discountType || props.promo.discount_type || 'fixed'
-    discountValue.value = String(props.promo.discountValue ?? props.promo.discount_value ?? '')
+    const rawDiscountVal = Number(props.promo.discountValue ?? props.promo.discount_value ?? 0)
+    if (discountType.value === 'percent' && rawDiscountVal > 100) {
+      discountValue.value = String(Math.min(100, Math.max(1, Math.round(rawDiscountVal / 100))))
+    } else {
+      discountValue.value =
+        props.promo.discountValue !== undefined && props.promo.discountValue !== null
+          ? String(props.promo.discountValue)
+          : props.promo.discount_value !== undefined && props.promo.discount_value !== null
+            ? String(props.promo.discount_value)
+            : ''
+    }
     minPurchase.value =
       props.promo.minPurchase || props.promo.min_purchase
         ? String(props.promo.minPurchase ?? props.promo.min_purchase)
@@ -216,13 +226,13 @@ function validateAndProceed() {
   }
 
   const discVal = Number(discountValue.value)
-  if (!discountValue.value || isNaN(discVal) || discVal <= 0) {
+  if (discountType.value === 'percent') {
+    if (!discountValue.value || isNaN(discVal) || discVal < 1 || discVal > 100) {
+      errorMessage.value = 'Diskon persentase harus antara 1% sampai 100%.'
+      return
+    }
+  } else if (!discountValue.value || isNaN(discVal) || discVal <= 0) {
     errorMessage.value = 'Nilai diskon harus lebih besar dari 0.'
-    return
-  }
-
-  if (discountType.value === 'percent' && discVal > 100) {
-    errorMessage.value = 'Diskon persentase tidak boleh lebih dari 100%.'
     return
   }
 
@@ -440,7 +450,15 @@ function handlePinConfirmed() {
                     ? 'border-primary bg-primary/10 text-primary dark:border-indigo-400 dark:bg-indigo-500/20 dark:text-indigo-300'
                     : 'border-zinc-200 bg-surface text-ink-secondary hover:border-zinc-300 dark:border-slate-700/70 dark:bg-[#121624]',
                 ]"
-                @click="discountType = 'percent'"
+                @click="
+                  () => {
+                    discountType = 'percent'
+                    errorMessage = ''
+                    if (Number(discountValue) > 100 || Number(discountValue) < 1) {
+                      discountValue = ''
+                    }
+                  }
+                "
               >
                 <span>% (Persentase)</span>
               </button>
@@ -456,10 +474,29 @@ function handlePinConfirmed() {
               <input
                 v-model="discountValue"
                 type="number"
-                min="0"
+                :min="discountType === 'percent' ? 1 : 0"
                 :max="discountType === 'percent' ? 100 : undefined"
-                :placeholder="discountType === 'fixed' ? 'Contoh: 10000' : 'Contoh: 20'"
+                :step="discountType === 'percent' ? 1 : undefined"
+                :placeholder="discountType === 'fixed' ? 'Contoh: 10000' : '1 - 100'"
                 class="h-11 w-full rounded-2xl border border-zinc-200 bg-white pl-11 pr-3.5 text-sm font-semibold text-ink-primary outline-none transition placeholder:text-zinc-400 focus:border-primary focus:ring-4 focus:ring-primary/10 dark:border-slate-700/70 dark:bg-[#121624] dark:placeholder:text-slate-500"
+              />
+            </div>
+
+            <!-- Range Slider 1-100% ketika tipe diskon persen -->
+            <div v-if="discountType === 'percent'" class="mt-2 space-y-1.5">
+              <div class="flex items-center justify-between text-[11px] text-ink-secondary">
+                <span>Pilih rentang diskon</span>
+                <span class="font-semibold text-primary">1% – 100%</span>
+              </div>
+              <input
+                :value="Math.min(100, Math.max(1, Number(discountValue) || 1))"
+                type="range"
+                min="1"
+                max="100"
+                step="1"
+                data-testid="promo-percent-range"
+                class="h-2 w-full cursor-pointer appearance-none rounded-lg bg-zinc-200 accent-primary dark:bg-slate-700"
+                @input="discountValue = $event.target.value"
               />
             </div>
           </div>

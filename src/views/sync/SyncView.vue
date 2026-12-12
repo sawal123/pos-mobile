@@ -58,6 +58,7 @@ const isRecovering = ref(false)
 const isRequeueing = ref(false)
 const syncFeedback = ref(null) // { type: 'success' | 'error', message: string }
 const autoSyncDraft = ref(syncAutoSyncStore.enabled)
+const showAdvancedSyncOptions = ref(false)
 
 onMounted(async () => {
   await syncStatusStore.refresh()
@@ -220,6 +221,38 @@ async function loadWorkspaceFootprint() {
   }
 }
 
+const isRestoringWorkspace = ref(false)
+const workspaceRestoreFeedback = ref(null)
+
+async function handleRestoreWorkspaceData(sourceWorkspaceId) {
+  if (isRestoringWorkspace.value) return
+  isRestoringWorkspace.value = true
+  workspaceRestoreFeedback.value = null
+  try {
+    const res = await cloudStore.restoreOfflineDataIntoCloud({ sourceWorkspaceId })
+    if (res.ok) {
+      const pCount = res.addedProductsCount ?? res.merged?.products ?? 0
+      const tCount = res.addedTransactionsCount ?? res.merged?.transactions ?? 0
+      const msg = `Berhasil memulihkan ${pCount} produk dan ${tCount} transaksi ke akun aktif!`
+      workspaceRestoreFeedback.value = msg
+      syncFeedback.value = { type: 'success', message: msg }
+      await loadWorkspaceFootprint()
+      await syncPushStore.refreshPendingCount()
+      await syncStatusStore.refresh()
+    } else {
+      const msg = res.message || 'Gagal memulihkan data.'
+      workspaceRestoreFeedback.value = msg
+      syncFeedback.value = { type: 'error', message: msg }
+    }
+  } catch (err) {
+    const msg = 'Gagal memulihkan: ' + (err?.message || err)
+    workspaceRestoreFeedback.value = msg
+    syncFeedback.value = { type: 'error', message: msg }
+  } finally {
+    isRestoringWorkspace.value = false
+  }
+}
+
 function openPairingModal() {
   isPairingModalOpen.value = true
 }
@@ -266,9 +299,13 @@ const syncBadgeClass = computed(() => {
  * a precondition failure is a configuration problem, not a network problem.
  */
 function describeSyncFailure(result, fallback) {
+  const code = result?.code || ''
   const message = result?.message || fallback
-  if (result?.code === 'PRECONDITION_FAILED') {
+  if (code === 'PRECONDITION_FAILED') {
     return `${message} Periksa panel "Kesiapan Sinkronisasi" di atas.`
+  }
+  if (code === 'SYNC_CONTEXT_GUARD_BLOCKED' || message.includes('context guard') || message.includes('SYNC_CONTEXT')) {
+    return 'Sinkronisasi sedang diselaraskan dengan server Cloud. Data transaksi lokal tetap aman di perangkat.'
   }
   return message
 }
@@ -296,19 +333,66 @@ async function handleSyncNow() {
 
         setProgress(60, 'Memverifikasi status antrean data...')
         // Perangkat yang belum pernah memuat data Cloud tidak bisa push/pull
-        // reguler. Jangan menyuruh pengguna menekan tombol: langsung muat datanya
-        // sekali (initial read) supaya data Cloud tampil setelah login.
+        // reguler. Jika ada data offline yang menunggu dikirim, auto-stage bootstrap
+        // dan kirim terlebih dahulu, baru muat data cloud.
         if (
           result?.ok === false &&
-          result.code === 'SYNC_BUSINESS_NOT_BOUND' &&
+          (result.code === 'SYNC_BUSINESS_NOT_BOUND' || result.code === 'SYNC_BOOTSTRAP_REQUIRED') &&
           canPullFromCloud.value
         ) {
+          if (syncPushStore.pendingCount > 0) {
+            setProgress(70, 'Mengirim data offline ke server cloud...')
+            const activeAdapter = adapter || cloudStore?.adapter?.value || cloudStore?.adapter
+            if (activeAdapter && typeof activeAdapter.saveSyncBootstrapState === 'function') {
+              try {
+                await activeAdapter.saveSyncBootstrapState({
+                  version: 1,
+                  businessId: Number(cloudStore.selectedBusiness?.id),
+                  outletId: Number(cloudStore.selectedOutlet?.id || 1),
+                  deviceIdentifier: String(cloudStore.deviceIdentifier),
+                  registeredDeviceId: cloudStore.registeredDeviceId ? Number(cloudStore.registeredDeviceId) : null,
+                  status: 'staged',
+                  stagedAt: new Date().toISOString(),
+                  source: 'sync_view_recovery',
+                  counts: {
+                    categories: 0,
+                    products: 0,
+                    customers: 0,
+                    expenses: 0,
+                    transactions: 0,
+                  },
+                })
+              } catch (e) {
+                console.warn('SyncView auto-stage bootstrap failed:', e)
+              }
+            }
+            const pushRetry = await syncPushStore.pushNow()
+            if (pushRetry?.ok) {
+              setProgress(85, 'Memuat data Cloud terbaru...')
+              await syncPullStore.pullNow()
+              await syncPushStore.refreshPendingCount()
+              await syncStatusStore.refresh()
+              setProgress(100, 'Sinkronisasi selesai!')
+              syncFeedback.value = {
+                type: 'success',
+                message: 'Sinkronisasi berhasil! Semua data offline telah terkirim ke server Cloud.',
+              }
+              return { ok: true }
+            }
+          }
+
           setProgress(75, 'Memuat data Cloud pertama kali...')
           const initial = await syncPullStore.pullNow({ initialCloudRead: true })
           await syncPushStore.refreshPendingCount()
           await syncStatusStore.refresh()
 
           if (initial?.ok) {
+            if (syncPushStore.pendingCount > 0) {
+              setProgress(85, 'Mengirim data offline ke server cloud...')
+              await syncPushStore.pushNow()
+              await syncPushStore.refreshPendingCount()
+              await syncStatusStore.refresh()
+            }
             setProgress(100, 'Data Cloud berhasil dimuat ke SQLite.')
             syncFeedback.value = {
               type: 'success',
@@ -576,12 +660,12 @@ async function handleRequeueTransactions() {
       if (res.count > 0) {
         syncFeedback.value = {
           type: 'success',
-          message: `Berhasil menemukan dan memasukkan ${res.count} transaksi offline ke antrean! Silakan tekan tombol Sync untuk mengirim ke Cloud.`,
+          message: `Berhasil menemukan dan memasukkan ${res.count} data offline (menu & transaksi) ke antrean! Silakan tekan tombol Sync untuk mengirim ke Cloud.`,
         }
       } else {
         syncFeedback.value = {
           type: 'info',
-          message: 'Semua transaksi offline sudah ada di antrean atau sudah tersinkronkan ke Cloud.',
+          message: 'Semua data offline (menu & transaksi) sudah ada di antrean atau sudah tersinkronkan ke Cloud.',
         }
       }
     } else {
@@ -617,6 +701,14 @@ function buildFailureFeedback(
       type: 'info',
       code,
       message: 'Data Cloud sedang dimuat. Tunggu sampai selesai — data akan tampil otomatis.',
+    }
+  }
+
+  if (code === 'SYNC_BOOTSTRAP_REQUIRED') {
+    return {
+      type: 'info',
+      code,
+      message: 'Sinkronisasi awal data offline telah disiapkan. Silakan coba tekan "Sync" kembali untuk mengirim ke server.',
     }
   }
 
@@ -896,44 +988,6 @@ function handleBack() {
         </div>
       </div>
 
-      <!-- In-flight / Recovery Alert Banner -->
-      <div
-        v-if="syncStatusStore.hasInflight || syncStatusStore.reconciliationRequired"
-        class="rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200 space-y-2.5"
-        data-testid="sync-recovery-required-banner"
-      >
-        <div class="flex items-start gap-2">
-          <span class="text-base text-amber-600 dark:text-amber-400">⚠️</span>
-          <div class="space-y-0.5">
-            <p class="font-bold text-amber-900 dark:text-amber-100">
-              Sinkronisasi Membutuhkan Pemulihan
-            </p>
-            <p class="text-[11px] leading-relaxed text-amber-800 dark:text-amber-200">
-              Terdapat data transaksi yang tertunda akibat koneksi internet sempat lag atau terputus saat pengiriman. Data Anda aman tersimpan di perangkat ini. Tekan tombol Pulihkan di bawah untuk menyelesaikan pengiriman ke Cloud secara aman.
-            </p>
-          </div>
-        </div>
-        <div class="flex items-center gap-2 pt-1">
-          <BaseButton
-            size="sm"
-            variant="warning"
-            data-testid="btn-recover-sync"
-            :disabled="isAnyBusy"
-            @click="handleRecoverAndPush"
-          >
-            <span v-if="isRecovering">Memulihkan...</span>
-            <span v-else>Pulihkan &amp; Sinkronkan Sekarang</span>
-          </BaseButton>
-          <button
-            type="button"
-            class="text-[11px] font-semibold text-amber-900 underline hover:text-amber-950 dark:text-amber-200 cursor-pointer"
-            @click="showPendingDetailsModal = true"
-          >
-            Lihat Antrean
-          </button>
-        </div>
-      </div>
-
       <div class="rounded-2xl border border-zinc-200/80 bg-surface/70 p-4 space-y-2">
         <div class="flex items-center justify-between text-xs">
           <span class="text-ink-secondary">Data lokal belum terkirim:</span>
@@ -1014,7 +1068,7 @@ function handleBack() {
           </span>
           <span v-else class="flex items-center justify-center gap-2">
             <AppIcon name="sync" class="h-4 w-4" />
-            <span>Sync</span>
+            <span>Sinkronkan Sekarang</span>
           </span>
         </BaseButton>
 
@@ -1036,41 +1090,101 @@ function handleBack() {
             </span>
             <span v-else class="flex items-center justify-center gap-2">
               <AppIcon name="download" class="h-4 w-4" />
-              <span>Tarik</span>
+              <span>Tarik Data Cloud</span>
             </span>
           </BaseButton>
 
-          <BaseButton
-            variant="outline"
-            block
-            data-testid="btn-requeue-offline"
-            :disabled="isAnyBusy"
-            @click="handleRequeueTransactions"
-          >
-            <span v-if="isRequeueing" class="flex items-center justify-center gap-2">
-              <span
-                class="h-4 w-4 rounded-full border-2 border-primary/30 border-t-primary animate-spin"
-              />
-              <span>Memeriksa transaksi offline...</span>
-            </span>
-            <span v-else class="flex items-center justify-center gap-2">
-              <AppIcon name="refresh" class="h-4 w-4" />
-              <span>Masukkan Ulang Transaksi Offline ke Antrean</span>
-            </span>
-          </BaseButton>
+            <!-- Bantuan & Opsi Pemulihan Lanjutan (Collapsible) -->
+            <div class="mt-1 pt-2 border-t border-zinc-100 dark:border-slate-800">
+              <button
+                type="button"
+                class="w-full flex items-center justify-between text-xs font-medium text-ink-secondary hover:text-ink-primary transition py-1.5 cursor-pointer"
+                @click="showAdvancedSyncOptions = !showAdvancedSyncOptions"
+              >
+                <span>Bantuan &amp; Opsi Pemulihan Lanjutan</span>
+                <span class="text-xs font-bold text-ink-secondary">{{ showAdvancedSyncOptions ? '▲ Tutup' : '▼ Buka' }}</span>
+              </button>
 
-          <BaseButton
-            variant="ghost"
-            size="sm"
-            block
-            class="text-xs text-danger hover:bg-danger/10"
-            data-testid="btn-manual-clear-cache"
-            :disabled="isAnyBusy"
-            @click="requestClearAndPull"
-          >
-            <span v-if="isClearingCache">Memuat ulang...</span>
-            <span v-else>Muat ulang dari Cloud</span>
-          </BaseButton>
+              <div v-show="showAdvancedSyncOptions" class="mt-2.5 flex flex-col gap-2.5">
+                <!-- Opsi 1: Antrekan Ulang Transaksi Offline -->
+                <div class="rounded-xl border border-zinc-200/80 bg-zinc-50/60 p-3 space-y-2 dark:border-slate-800 dark:bg-slate-800/40">
+                  <div>
+                    <h5 class="text-xs font-bold text-ink-primary dark:text-white">Antrekan Ulang Transaksi</h5>
+                    <p class="text-[11px] text-ink-secondary mt-0.5 leading-relaxed">
+                      Kirim kembali data penjualan offline lokal yang belum tercatat ke server.
+                    </p>
+                  </div>
+                  <BaseButton
+                    variant="outline"
+                    size="sm"
+                    block
+                    class="h-8 text-xs font-semibold"
+                    data-testid="btn-requeue-offline"
+                    :disabled="isAnyBusy"
+                    @click="handleRequeueTransactions"
+                  >
+                    <span v-if="isRequeueing" class="flex items-center justify-center gap-1.5">
+                      <span class="h-3.5 w-3.5 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
+                      <span>Memeriksa...</span>
+                    </span>
+                    <span v-else class="flex items-center justify-center gap-1.5">
+                      <AppIcon name="refresh" class="h-3.5 w-3.5 shrink-0" />
+                      <span>Antrekan Ulang</span>
+                    </span>
+                  </BaseButton>
+                </div>
+
+                <!-- Opsi 2: Pulihkan Data Offline ke Cloud -->
+                <div class="rounded-xl border border-amber-200/80 bg-amber-50/50 p-3 space-y-2 dark:border-amber-900/40 dark:bg-amber-950/20">
+                  <div>
+                    <h5 class="text-xs font-bold text-amber-900 dark:text-amber-200">Pulihkan Data Offline</h5>
+                    <p class="text-[11px] text-amber-700 dark:text-amber-300/80 mt-0.5 leading-relaxed">
+                      Gabungkan data transaksi offline lokal ke akun Cloud saat ini.
+                    </p>
+                  </div>
+                  <BaseButton
+                    variant="outline"
+                    size="sm"
+                    block
+                    class="h-8 text-xs font-semibold border-amber-400 bg-white text-amber-800 hover:bg-amber-100/70 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+                    data-testid="btn-restore-offline-action"
+                    :disabled="isAnyBusy"
+                    :loading="isRestoringWorkspace"
+                    @click="handleRestoreWorkspaceData('local:default')"
+                  >
+                    <span class="flex items-center justify-center gap-1.5">
+                      <AppIcon name="download" class="h-3.5 w-3.5 shrink-0" />
+                      <span>Pulihkan Data</span>
+                    </span>
+                  </BaseButton>
+                </div>
+
+                <!-- Opsi 3: Muat Ulang dari Cloud -->
+                <div class="rounded-xl border border-rose-100 bg-rose-50/40 p-3 space-y-2 dark:border-rose-950/60 dark:bg-rose-950/15">
+                  <div>
+                    <h5 class="text-xs font-bold text-rose-900 dark:text-rose-200">Muat Ulang dari Cloud</h5>
+                    <p class="text-[11px] text-rose-700/80 dark:text-rose-300/80 mt-0.5 leading-relaxed">
+                      Bersihkan cache lokal dan unduh ulang seluruh data terbaru dari server.
+                    </p>
+                  </div>
+                  <BaseButton
+                    variant="ghost"
+                    size="sm"
+                    block
+                    class="h-8 text-xs font-semibold text-danger border border-rose-200/80 bg-white hover:bg-danger/10 dark:border-rose-900/60 dark:bg-slate-900"
+                    data-testid="btn-manual-clear-cache"
+                    :disabled="isAnyBusy"
+                    @click="requestClearAndPull"
+                  >
+                    <span v-if="isClearingCache">Memuat ulang...</span>
+                    <span v-else class="flex items-center justify-center gap-1.5">
+                      <AppIcon name="refresh" class="h-3.5 w-3.5 shrink-0" />
+                      <span>Muat ulang dari Cloud</span>
+                    </span>
+                  </BaseButton>
+                </div>
+              </div>
+            </div>
         </div>
 
         <p
@@ -1190,9 +1304,22 @@ function handleBack() {
             </li>
           </ul>
           <p class="mt-1">
-            Data tersebut tidak hilang, hanya tidak sedang aktif. Simpan ID ruang kerja di atas
-            sebelum melakukan perubahan apa pun.
+            Data tersebut tidak hilang, hanya tidak sedang aktif di ruang kerja ini. Anda dapat memulihkan dan menggabungkan data tersebut ke akun saat ini.
           </p>
+          <div v-if="workspaceRestoreFeedback" class="mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+            {{ workspaceRestoreFeedback }}
+          </div>
+          <div v-else class="mt-2.5 flex flex-wrap gap-2">
+            <BaseButton
+              size="sm"
+              variant="primary"
+              :loading="isRestoringWorkspace"
+              @click="handleRestoreWorkspaceData(workspaceFootprint.others[0].id)"
+            >
+              <AppIcon name="download" class="mr-1.5 size-3.5" />
+              Pulihkan Data ke Akun Ini
+            </BaseButton>
+          </div>
         </div>
       </div>
     </BaseCard>

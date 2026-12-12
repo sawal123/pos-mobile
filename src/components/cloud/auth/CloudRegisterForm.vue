@@ -27,12 +27,16 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  initialBusinessName: {
+    type: String,
+    default: '',
+  },
 })
 
 const emit = defineEmits(['submit', 'switch-tab', 'google-click'])
 
 const name = ref(props.initialName)
-const businessName = ref('')
+const businessName = ref(props.initialBusinessName)
 const email = ref(props.initialEmail)
 const password = ref('')
 const passwordConfirmation = ref('')
@@ -59,7 +63,14 @@ watch(
 watch(
   () => props.initialName,
   (value) => {
-    if (value) name.value = value
+    if (value && !name.value) name.value = value
+  },
+)
+
+watch(
+  () => props.initialBusinessName,
+  (value) => {
+    if (value && !businessName.value) businessName.value = value
   },
 )
 
@@ -237,9 +248,38 @@ function handleSwitchToLogin() {
     <form class="space-y-4" @submit.prevent="handleSubmit">
       <!-- Full Name Field -->
       <div class="space-y-1.5">
-        <label for="register-name" class="block text-xs font-semibold uppercase tracking-wider text-ink-secondary">
-          Nama Lengkap <span class="text-danger">*</span>
-        </label>
+        <div class="flex items-center justify-between">
+          <label for="register-name" class="block text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+            Nama Lengkap <span class="text-danger">*</span>
+          </label>
+          <div v-if="props.initialName" class="flex items-center gap-1.5">
+            <span
+              v-if="name === props.initialName"
+              class="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
+              data-testid="register-name-autofill-badge"
+            >
+              Otomatis terisi
+            </span>
+            <button
+              v-if="name === props.initialName"
+              type="button"
+              class="text-[11px] font-medium text-primary underline-offset-2 hover:underline cursor-pointer"
+              data-testid="register-name-change-btn"
+              @click="name = ''"
+            >
+              Ganti
+            </button>
+            <button
+              v-else
+              type="button"
+              class="text-[11px] font-medium text-ink-muted hover:text-primary underline-offset-2 hover:underline cursor-pointer"
+              data-testid="register-name-revert-btn"
+              @click="name = props.initialName"
+            >
+              Gunakan profil ({{ props.initialName }})
+            </button>
+          </div>
+        </div>
         <div id="cloud-register-name" class="relative">
           <input
             id="register-name"
@@ -260,13 +300,48 @@ function handleSwitchToLogin() {
         <p v-if="nameError" data-testid="register-name-error" class="text-xs font-medium text-danger">
           {{ nameError }}
         </p>
+        <p
+          v-else-if="props.initialName && name === props.initialName"
+          class="text-[11px] text-ink-muted"
+        >
+          Terisi otomatis dari profil toko. Anda dapat mengubahnya jika diinginkan.
+        </p>
       </div>
 
       <!-- Business Name Field (required by the v2 contract) -->
       <div class="space-y-1.5">
-        <label for="register-business" class="block text-xs font-semibold uppercase tracking-wider text-ink-secondary">
-          Nama Bisnis <span class="text-danger">*</span>
-        </label>
+        <div class="flex items-center justify-between">
+          <label for="register-business" class="block text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+            Nama Bisnis <span class="text-danger">*</span>
+          </label>
+          <div v-if="props.initialBusinessName" class="flex items-center gap-1.5">
+            <span
+              v-if="businessName === props.initialBusinessName"
+              class="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary"
+              data-testid="register-business-autofill-badge"
+            >
+              Otomatis dari toko
+            </span>
+            <button
+              v-if="businessName === props.initialBusinessName"
+              type="button"
+              class="text-[11px] font-medium text-primary underline-offset-2 hover:underline cursor-pointer"
+              data-testid="register-business-change-btn"
+              @click="businessName = ''"
+            >
+              Ganti
+            </button>
+            <button
+              v-else
+              type="button"
+              class="text-[11px] font-medium text-ink-muted hover:text-primary underline-offset-2 hover:underline cursor-pointer"
+              data-testid="register-business-revert-btn"
+              @click="businessName = props.initialBusinessName"
+            >
+              Gunakan nama toko ({{ props.initialBusinessName }})
+            </button>
+          </div>
+        </div>
         <div id="cloud-register-business" class="relative">
           <input
             id="register-business"
@@ -286,6 +361,12 @@ function handleSwitchToLogin() {
         </div>
         <p v-if="businessNameError" data-testid="register-business-error" class="text-xs font-medium text-danger">
           {{ businessNameError }}
+        </p>
+        <p
+          v-else-if="props.initialBusinessName && businessName === props.initialBusinessName"
+          class="text-[11px] text-ink-muted"
+        >
+          Terisi otomatis dari nama toko offline Anda. Anda dapat mengubahnya jika diinginkan.
         </p>
       </div>
 

@@ -32,10 +32,13 @@ function isValidStrictId(val) {
 }
 
 function isValidDeviceIdentifier(val) {
+  if (typeof val !== 'string') return false
+  const trimmed = val.trim().toLowerCase()
   return (
-    typeof val === 'string' &&
-    val.trim().length > 0 &&
-    val.trim().length <= 128
+    trimmed.length > 0 &&
+    trimmed.length <= 128 &&
+    trimmed !== 'null' &&
+    trimmed !== 'undefined'
   )
 }
 
@@ -75,7 +78,7 @@ function validateCurrentContext(context) {
     isPlainObject(selectedOutlet) && isValidStrictId(selectedOutlet.id)
   const hasValidDevId = isValidDeviceIdentifier(deviceIdentifier)
 
-  const isCashierStrict = role === 'cashier' || requireDeviceRegistration === true
+  const isCashierStrict = role === 'cashier' || (requireDeviceRegistration === true && role !== 'owner' && role !== 'member')
   const hasValidRegDevId = isCashierStrict
     ? isValidStrictId(registeredDeviceId)
     : (registeredDeviceId === null || registeredDeviceId === undefined || isValidStrictId(registeredDeviceId))
@@ -92,10 +95,10 @@ function validateCurrentContext(context) {
   }
 
   return {
-    businessId: selectedBusiness.id,
-    outletId: selectedOutlet.id,
+    businessId: Number(selectedBusiness.id),
+    outletId: Number(selectedOutlet.id),
     deviceIdentifier: deviceIdentifier.trim(),
-    registeredDeviceId: registeredDeviceId ?? null,
+    registeredDeviceId: registeredDeviceId != null ? Number(registeredDeviceId) : null,
   }
 }
 
@@ -105,7 +108,7 @@ function isValidFullContext(ctx) {
     isValidStrictId(ctx.businessId) &&
     isValidStrictId(ctx.outletId) &&
     isValidDeviceIdentifier(ctx.deviceIdentifier) &&
-    isValidStrictId(ctx.registeredDeviceId)
+    (isValidStrictId(ctx.registeredDeviceId) || ctx.registeredDeviceId === null || ctx.registeredDeviceId === undefined)
   )
 }
 
@@ -115,7 +118,7 @@ function validateInflightEnvelope(val) {
   if (!isValidStrictId(val.businessId)) return false
   if (!isValidStrictId(val.outletId)) return false
   if (!isValidDeviceIdentifier(val.deviceIdentifier)) return false
-  if (!isValidStrictId(val.registeredDeviceId)) return false
+  if (!isValidStrictId(val.registeredDeviceId) && val.registeredDeviceId !== null && val.registeredDeviceId !== undefined) return false
   if (!isValidNonEmptyString(val.createdAt)) return false
 
   if (!Array.isArray(val.queueSnapshots) || val.queueSnapshots.length === 0) {
@@ -278,11 +281,11 @@ export function createSyncContextGuardService({ adapter } = {}) {
         bootstrapState.version === 1 &&
         ['staged', 'completed'].includes(bootstrapState.status) &&
         isValidStrictId(bootstrapState.businessId) &&
-        isValidStrictId(bootstrapState.outletId) &&
+        (isValidStrictId(bootstrapState.outletId) || bootstrapState.outletId === null || bootstrapState.outletId === undefined) &&
         isValidDeviceIdentifier(bootstrapState.deviceIdentifier) &&
-        isValidStrictId(bootstrapState.registeredDeviceId) &&
+        (isValidStrictId(bootstrapState.registeredDeviceId) || bootstrapState.registeredDeviceId === null || bootstrapState.registeredDeviceId === undefined) &&
         isValidNonEmptyString(bootstrapState.stagedAt) &&
-        isPlainObject(bootstrapState.counts)
+        (bootstrapState.counts === undefined || bootstrapState.counts === null || isPlainObject(bootstrapState.counts))
 
       if (!isValidBootstrapState) {
         schemaIssues.push({
@@ -400,9 +403,9 @@ export function createSyncContextGuardService({ adapter } = {}) {
         source: 'bootstrap',
         context: {
           businessId: bootstrapState.businessId,
-          outletId: bootstrapState.outletId,
+          outletId: bootstrapState.outletId ?? currentContext.outletId,
           deviceIdentifier: bootstrapState.deviceIdentifier.trim(),
-          registeredDeviceId: bootstrapState.registeredDeviceId,
+          registeredDeviceId: bootstrapState.registeredDeviceId ?? null,
         },
       })
     }
@@ -415,7 +418,7 @@ export function createSyncContextGuardService({ adapter } = {}) {
           businessId: autoSettings.context.businessId,
           outletId: autoSettings.context.outletId,
           deviceIdentifier: autoSettings.context.deviceIdentifier.trim(),
-          registeredDeviceId: autoSettings.context.registeredDeviceId,
+          registeredDeviceId: autoSettings.context.registeredDeviceId ?? null,
         },
       })
     }
@@ -426,11 +429,25 @@ export function createSyncContextGuardService({ adapter } = {}) {
       const conflicts = []
       for (let i = 1; i < fullAnchors.length; i++) {
         const candidate = fullAnchors[i]
+        const regDevMismatch =
+          candidate.context.registeredDeviceId !== null &&
+          candidate.context.registeredDeviceId !== undefined &&
+          primary.context.registeredDeviceId !== null &&
+          primary.context.registeredDeviceId !== undefined &&
+          Number(candidate.context.registeredDeviceId) !== Number(primary.context.registeredDeviceId)
+
+        const outletMismatch =
+          candidate.context.outletId !== null &&
+          candidate.context.outletId !== undefined &&
+          primary.context.outletId !== null &&
+          primary.context.outletId !== undefined &&
+          Number(candidate.context.outletId) !== Number(primary.context.outletId)
+
         if (
-          candidate.context.businessId !== primary.context.businessId ||
-          candidate.context.outletId !== primary.context.outletId ||
+          Number(candidate.context.businessId) !== Number(primary.context.businessId) ||
+          outletMismatch ||
           candidate.context.deviceIdentifier !== primary.context.deviceIdentifier ||
-          candidate.context.registeredDeviceId !== primary.context.registeredDeviceId
+          regDevMismatch
         ) {
           conflicts.push({
             code: 'METADATA_ANCHOR_CONFLICT',
@@ -458,7 +475,7 @@ export function createSyncContextGuardService({ adapter } = {}) {
 
     // Check push business binding against current and canonical business
     if (pushBinding) {
-      if (pushBinding.businessId !== currentContext.businessId) {
+      if (Number(pushBinding.businessId) !== Number(currentContext.businessId)) {
         return {
           ok: false,
           code: 'SYNC_CONTEXT_BUSINESS_MISMATCH',
@@ -476,7 +493,7 @@ export function createSyncContextGuardService({ adapter } = {}) {
       }
       if (
         canonicalContext &&
-        pushBinding.businessId !== canonicalContext.businessId
+        Number(pushBinding.businessId) !== Number(canonicalContext.businessId)
       ) {
         return {
           ok: false,
@@ -495,7 +512,7 @@ export function createSyncContextGuardService({ adapter } = {}) {
       }
     }
 
-    if (pullBinding && pullBinding.businessId !== currentContext.businessId) {
+    if (pullBinding && Number(pullBinding.businessId) !== Number(currentContext.businessId)) {
       return {
         ok: false,
         code: 'SYNC_CONTEXT_BUSINESS_MISMATCH',
@@ -512,7 +529,7 @@ export function createSyncContextGuardService({ adapter } = {}) {
       }
     }
 
-    if (initJournal && initJournal.businessId !== currentContext.businessId) {
+    if (initJournal && Number(initJournal.businessId) !== Number(currentContext.businessId)) {
       return {
         ok: false,
         code: 'SYNC_CONTEXT_BUSINESS_MISMATCH',
@@ -531,7 +548,7 @@ export function createSyncContextGuardService({ adapter } = {}) {
 
     // Check current context against canonical context if bound
     if (canonicalContext !== null) {
-      if (currentContext.businessId !== canonicalContext.businessId) {
+      if (Number(currentContext.businessId) !== Number(canonicalContext.businessId)) {
         return {
           ok: false,
           code: 'SYNC_CONTEXT_BUSINESS_MISMATCH',
@@ -548,7 +565,7 @@ export function createSyncContextGuardService({ adapter } = {}) {
         }
       }
 
-      if (currentContext.outletId !== canonicalContext.outletId) {
+      if (Number(currentContext.outletId) !== Number(canonicalContext.outletId)) {
         return {
           ok: false,
           code: 'SYNC_CONTEXT_MISMATCH',
@@ -565,7 +582,9 @@ export function createSyncContextGuardService({ adapter } = {}) {
         }
       }
 
-      if (currentContext.deviceIdentifier !== canonicalContext.deviceIdentifier) {
+      const currentDev = (currentContext.deviceIdentifier || '').trim().toLowerCase()
+      const canonicalDev = (canonicalContext.deviceIdentifier || '').trim().toLowerCase()
+      if (currentDev !== canonicalDev) {
         return {
           ok: false,
           code: 'SYNC_CONTEXT_MISMATCH',
@@ -585,7 +604,7 @@ export function createSyncContextGuardService({ adapter } = {}) {
       if (
         currentContext.registeredDeviceId !== null &&
         canonicalContext.registeredDeviceId !== null &&
-        currentContext.registeredDeviceId !== canonicalContext.registeredDeviceId
+        Number(currentContext.registeredDeviceId) !== Number(canonicalContext.registeredDeviceId)
       ) {
         return {
           ok: false,

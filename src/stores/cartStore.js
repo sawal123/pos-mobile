@@ -268,9 +268,14 @@ export const useCartStore = defineStore('cart', {
         const qty = Number(it.qty ?? it.quantity) || 1
         const price = Number(it.price ?? it.unitPrice) || 0
         const prodId = it.productId ?? it.product_id ?? it.id
-        const options = Array.isArray(it.selectedOptions) ? it.selectedOptions : []
+        const options = Array.isArray(it.selectedOptions) && it.selectedOptions.length > 0
+          ? it.selectedOptions
+          : (Array.isArray(it.variants_snapshot) && it.variants_snapshot.length > 0
+              ? it.variants_snapshot
+              : (Array.isArray(it.variantsSnapshot) ? it.variantsSnapshot : []))
+        const variantSummary = it.variant_summary || it.variantSummary || ''
         const variantKey = options
-          .map((opt) => String(opt.id ?? opt.syncId ?? opt.name))
+          .map((opt) => String(opt.id ?? opt.syncId ?? opt.sync_id ?? opt.name))
           .sort()
           .join('-')
         const lineId = it.id || (variantKey ? `${prodId}::${variantKey}` : prodId)
@@ -283,6 +288,10 @@ export const useCartStore = defineStore('cart', {
           unitPrice: price,
           qty,
           selectedOptions: options,
+          variant_summary: variantSummary,
+          variantSummary,
+          variants_snapshot: options,
+          variantsSnapshot: options,
           notes: it.notes || '',
           kind: it.kind ?? 'product',
           pricingUnit: it.pricingUnit ?? it.unit ?? 'pcs',

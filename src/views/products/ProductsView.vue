@@ -18,6 +18,7 @@ import { useCloudSessionStore } from '@/stores/cloudSessionStore'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
 import { useSyncPullStore } from '@/stores/syncPullStore'
 import { useSyncPushStore } from '@/stores/syncPushStore'
+import { isPaidTransaction, useTransactionStore } from '@/stores/transactionStore'
 import { useVariantStore } from '@/stores/variantStore'
 import { formatCurrency } from '@/utils/formatters'
 
@@ -27,6 +28,7 @@ const cloudStore = useCloudSessionStore()
 const subscriptionStore = useSubscriptionStore()
 const syncPullStore = useSyncPullStore()
 const syncPushStore = useSyncPushStore()
+const transactionStore = useTransactionStore()
 const variantStore = useVariantStore()
 const router = useRouter()
 const { isRetail, canManageCodes } = useRetailProductCodes()
@@ -69,6 +71,71 @@ const hasCloudAccess = computed(
 
 function getProductVariantCount(product) {
   return variantStore.getProductVariantGroups(product).length
+}
+
+const soldCountByProductKey = computed(() => {
+  const byId = new Map()
+  const byName = new Map()
+  const items = Array.isArray(transactionStore.items) ? transactionStore.items : []
+
+  for (const trx of items) {
+    if (!isPaidTransaction(trx) || trx.status === 'void' || trx.voidedAt) continue
+    if (!Array.isArray(trx.items)) continue
+
+    for (const item of trx.items) {
+      const qty = Number(item.qty ?? item.quantity ?? 0)
+      if (!Number.isFinite(qty) || qty <= 0) continue
+
+      const rawId = item.productId ?? item.product_id ?? item.serviceId ?? item.id
+      const cleanId =
+        typeof rawId === 'string' && rawId.includes('::')
+          ? rawId.split('::')[0]
+          : rawId
+      const syncId = item.syncId ?? item.sync_id
+
+      if (cleanId !== undefined && cleanId !== null && String(cleanId).trim() !== '') {
+        const key = String(cleanId).toLowerCase()
+        byId.set(key, (byId.get(key) || 0) + qty)
+      }
+      if (
+        syncId !== undefined &&
+        syncId !== null &&
+        String(syncId).trim() !== '' &&
+        String(syncId).toLowerCase() !== String(cleanId ?? '').toLowerCase()
+      ) {
+        const sKey = String(syncId).toLowerCase()
+        byId.set(sKey, (byId.get(sKey) || 0) + qty)
+      }
+
+      const itemName = String(item.name ?? item.serviceName ?? '').trim().toLowerCase()
+      if (itemName) {
+        byName.set(itemName, (byName.get(itemName) || 0) + qty)
+      }
+    }
+  }
+
+  return { byId, byName }
+})
+
+function getProductSoldCount(product) {
+  if (!product) return 0
+  const { byId, byName } = soldCountByProductKey.value
+  const idKey =
+    product.id !== undefined && product.id !== null ? String(product.id).toLowerCase() : ''
+  const syncKey =
+    product.syncId !== undefined && product.syncId !== null
+      ? String(product.syncId).toLowerCase()
+      : product.sync_id !== undefined && product.sync_id !== null
+        ? String(product.sync_id).toLowerCase()
+        : ''
+
+  if (idKey && byId.has(idKey)) return byId.get(idKey)
+  if (syncKey && byId.has(syncKey)) return byId.get(syncKey)
+
+  const nameKey = String(product.name || '').trim().toLowerCase()
+  if (nameKey && byName.has(nameKey)) return byName.get(nameKey)
+
+  return 0
 }
 
 const isCashier = computed(
@@ -196,53 +263,55 @@ function resetFilters() {
 <template>
   <div class="space-y-4 pb-28">
     <!-- Header Minimalist & Clean -->
-    <header class="flex items-center justify-between gap-3">
+    <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div class="flex items-center gap-3 min-w-0">
         <button
           type="button"
-          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-zinc-200/80 bg-white text-ink-primary shadow-xs transition hover:bg-zinc-50 active:scale-95"
+          data-testid="btn-back-to-home"
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-zinc-200/80 bg-white text-ink-primary shadow-xs transition hover:bg-zinc-50 active:scale-95 cursor-pointer dark:border-slate-700/80 dark:bg-slate-800 dark:text-white"
           aria-label="Kembali ke Home"
           @click="router.push('/home')"
         >
           <AppIcon name="chevron-left" class="h-5 w-5" />
         </button>
 
-        <div class="min-w-0">
+        <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2">
             <span class="text-[11px] font-bold uppercase tracking-widest text-primary">
               {{ isLaundry ? 'Katalog Layanan' : 'Katalog Menu' }}
             </span>
             <span class="inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
           </div>
-          <h1 class="truncate text-xl font-black tracking-tight text-ink-primary sm:text-2xl">
+          <h1 class="truncate text-xl font-black tracking-tight text-ink-primary sm:text-2xl dark:text-white">
             {{ isLaundry ? 'Daftar Layanan' : 'Menu & Produk Dijual' }}
           </h1>
         </div>
       </div>
 
-      <div class="flex items-center gap-2 shrink-0">
+      <!-- Action Tools (Varian, HPP & Bahan, Kategori, Satuan) -->
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 sm:overflow-visible sm:flex-wrap shrink-0">
         <!-- Varian Menu (Locked when not Cloud) -->
         <button
           v-if="!isLaundry"
           type="button"
           data-testid="products-variants-btn"
-          class="inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold shadow-xs transition active:scale-95"
+          class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold shadow-xs transition active:scale-95 cursor-pointer"
           :class="
             hasCloudAccess
-              ? 'border-zinc-200/90 bg-white text-ink-primary hover:bg-zinc-50'
-              : 'border-amber-200/90 bg-amber-50/70 text-amber-800 hover:bg-amber-100/70'
+              ? 'border-zinc-200/90 bg-white text-ink-primary hover:bg-zinc-50 dark:border-slate-700 dark:bg-slate-800 dark:text-white'
+              : 'border-amber-200/90 bg-amber-50/70 text-amber-800 hover:bg-amber-100/70 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
           "
           @click="handleOpenVariants"
         >
           <AppIcon
             :name="hasCloudAccess ? 'variants' : 'lock'"
-            class="h-3.5 w-3.5"
-            :class="hasCloudAccess ? 'text-primary' : 'text-amber-600'"
+            class="h-3.5 w-3.5 shrink-0"
+            :class="hasCloudAccess ? 'text-primary' : 'text-amber-600 dark:text-amber-400'"
           />
           <span>Varian</span>
           <span
             v-if="!hasCloudAccess"
-            class="hidden sm:inline rounded-md bg-amber-200/80 px-1.5 py-0.2 text-[9px] font-extrabold uppercase tracking-wide text-amber-900"
+            class="rounded-md bg-amber-200/80 px-1.5 py-0.2 text-[9px] font-extrabold uppercase tracking-wide text-amber-900 dark:bg-amber-900 dark:text-amber-200"
           >
             Cloud
           </span>
@@ -253,23 +322,23 @@ function resetFilters() {
           v-if="!isLaundry"
           type="button"
           data-testid="products-hpp-btn"
-          class="inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold shadow-xs transition active:scale-95"
+          class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold shadow-xs transition active:scale-95 cursor-pointer"
           :class="
             hasCloudAccess
-              ? 'border-zinc-200/90 bg-white text-ink-primary hover:bg-zinc-50'
-              : 'border-amber-200/90 bg-amber-50/70 text-amber-800 hover:bg-amber-100/70'
+              ? 'border-zinc-200/90 bg-white text-ink-primary hover:bg-zinc-50 dark:border-slate-700 dark:bg-slate-800 dark:text-white'
+              : 'border-amber-200/90 bg-amber-50/70 text-amber-800 hover:bg-amber-100/70 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
           "
           @click="handleOpenHpp"
         >
           <AppIcon
             :name="hasCloudAccess ? 'calculator' : 'lock'"
-            class="h-3.5 w-3.5"
-            :class="hasCloudAccess ? 'text-primary' : 'text-amber-600'"
+            class="h-3.5 w-3.5 shrink-0"
+            :class="hasCloudAccess ? 'text-primary' : 'text-amber-600 dark:text-amber-400'"
           />
           <span>HPP &amp; Bahan</span>
           <span
             v-if="!hasCloudAccess"
-            class="hidden sm:inline rounded-md bg-amber-200/80 px-1.5 py-0.2 text-[9px] font-extrabold uppercase tracking-wide text-amber-900"
+            class="rounded-md bg-amber-200/80 px-1.5 py-0.2 text-[9px] font-extrabold uppercase tracking-wide text-amber-900 dark:bg-amber-900 dark:text-amber-200"
           >
             Cloud
           </span>
@@ -278,22 +347,22 @@ function resetFilters() {
         <!-- Kelola Kategori Button -->
         <button
           type="button"
-          class="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200/90 bg-white px-3 text-xs font-semibold text-ink-primary shadow-xs transition hover:bg-zinc-50 active:scale-95"
+          class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-zinc-200/90 bg-white px-3 text-xs font-semibold text-ink-primary shadow-xs transition hover:bg-zinc-50 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           @click="goToCategories"
         >
-          <AppIcon name="categories" class="h-3.5 w-3.5 text-ink-secondary" />
-          <span class="hidden sm:inline">Kategori</span>
+          <AppIcon name="categories" class="h-3.5 w-3.5 shrink-0 text-ink-secondary dark:text-slate-400" />
+          <span>Kategori</span>
         </button>
 
         <!-- Kelola Satuan Button -->
         <button
           type="button"
           data-testid="go-to-units-button"
-          class="inline-flex h-9 items-center gap-1.5 rounded-xl border border-zinc-200/90 bg-white px-3 text-xs font-semibold text-ink-primary shadow-xs transition hover:bg-zinc-50 active:scale-95"
+          class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-zinc-200/90 bg-white px-3 text-xs font-semibold text-ink-primary shadow-xs transition hover:bg-zinc-50 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           @click="goToUnits"
         >
-          <AppIcon name="package" class="h-3.5 w-3.5 text-ink-secondary" />
-          <span class="hidden sm:inline">Satuan</span>
+          <AppIcon name="package" class="h-3.5 w-3.5 shrink-0 text-ink-secondary dark:text-slate-400" />
+          <span>Satuan</span>
         </button>
       </div>
     </header>
@@ -413,8 +482,10 @@ function resetFilters() {
         <input
           v-model="searchQuery"
           type="text"
+          autocomplete="off"
           :placeholder="`Cari nama ${isLaundry ? 'layanan' : 'produk'} atau SKU...`"
           class="w-full rounded-2xl border border-zinc-200/90 bg-white py-2.5 pl-10 pr-9 text-sm text-ink-primary placeholder:text-zinc-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
+          @keydown.enter.prevent
         />
         <button
           v-if="searchQuery"
@@ -495,9 +566,9 @@ function resetFilters() {
       </div>
     </section>
 
-    <!-- Cloud Sync Loading State -->
+    <!-- Cloud Sync Loading State (only when no products are loaded yet) -->
     <div
-      v-if="syncPullStore.loading"
+      v-if="syncPullStore.loading && sellableProducts.length === 0"
       class="rounded-3xl border border-dashed border-primary/30 bg-primary/5 p-8 text-center text-sm"
     >
       <div
@@ -598,6 +669,12 @@ function resetFilters() {
                 class="rounded-md bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-600"
               >
                 {{ getProductVariantCount(product) }} Varian
+              </span>
+              <span
+                :data-testid="`product-sold-${product.id}`"
+                class="rounded-md bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+              >
+                Terjual: {{ getProductSoldCount(product) }}
               </span>
             </div>
           </div>

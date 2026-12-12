@@ -625,7 +625,7 @@ function handleStockAdjustment() {
             Batal
           </BaseButton>
           <BaseButton block variant="primary" @click="handleStockAdjustment">
-            Simpan Perubahan
+            Simpan
           </BaseButton>
         </div>
       </div>

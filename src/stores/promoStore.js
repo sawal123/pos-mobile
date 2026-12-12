@@ -176,7 +176,7 @@ export function evaluatePromoDiscount(promo, cartItems = [], customer = null) {
   let discount = 0
 
   if (discountType === 'percent') {
-    // Support both basis points (e.g. 1000 = 10%, 10000 = 100%) and direct percentage (e.g. 10 = 10%, 100 = 100%)
+    // Normalize percentage value to 0..1 rate (supports direct 1-100% and legacy scaled values > 100)
     const rate = discountValue > 100 ? discountValue / 10000 : discountValue / 100
     discount = Math.round(eligibleAmount * rate)
     const maxDiscount = promo.maxDiscount !== undefined && promo.maxDiscount !== null

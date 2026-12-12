@@ -22,10 +22,23 @@ const props = defineProps({
 const emit = defineEmits(['close', 'confirm'])
 
 // Selections map:
-// single: groupId -> option object
-// multiple: groupId -> array of option objects
+// single: groupKey -> option object
+// multiple: groupKey -> array of option objects
 const selectedSingle = ref({})
 const selectedMulti = ref({})
+
+function getGroupKey(group) {
+  return String(group?.id ?? group?.syncId ?? '')
+}
+
+function isOptionEqual(a, b) {
+  if (!a || !b) return false
+  if (a.id && b.id && String(a.id) === String(b.id)) return true
+  if (a.syncId && b.syncId && String(a.syncId) === String(b.syncId)) return true
+  if (a.sync_id && b.sync_id && String(a.sync_id) === String(b.sync_id)) return true
+  if (a.name && b.name && a.name.trim() === b.name.trim()) return true
+  return false
+}
 
 // Initialize defaults when modal opens or product/groups change
 watch(
@@ -41,17 +54,18 @@ watch(
     const multiMap = {}
 
     for (const group of props.variantGroups) {
+      const gKey = getGroupKey(group)
       const activeOptions = (group.options || []).filter((opt) => opt.status !== 'deleted')
 
       if (group.selectionType === 'multiple') {
         const defaultOpts = activeOptions.filter((opt) => opt.isDefault)
-        multiMap[group.id] = defaultOpts
+        multiMap[gKey] = defaultOpts
       } else {
         const defaultOpt = activeOptions.find((opt) => opt.isDefault)
         if (defaultOpt) {
-          singleMap[group.id] = defaultOpt
+          singleMap[gKey] = defaultOpt
         } else if (group.isRequired && activeOptions.length > 0) {
-          singleMap[group.id] = activeOptions[0]
+          singleMap[gKey] = activeOptions[0]
         }
       }
     }
@@ -63,20 +77,22 @@ watch(
 )
 
 function selectSingleOption(group, option) {
+  const gKey = getGroupKey(group)
   selectedSingle.value = {
     ...selectedSingle.value,
-    [group.id]: option,
+    [gKey]: option,
   }
 }
 
 function toggleMultiOption(group, option) {
-  const current = selectedMulti.value[group.id] || []
-  const exists = current.some((opt) => (opt.id ?? opt.syncId) === (option.id ?? option.syncId))
+  const gKey = getGroupKey(group)
+  const current = selectedMulti.value[gKey] || []
+  const exists = current.some((opt) => isOptionEqual(opt, option))
 
   if (exists) {
     selectedMulti.value = {
       ...selectedMulti.value,
-      [group.id]: current.filter((opt) => (opt.id ?? opt.syncId) !== (option.id ?? option.syncId)),
+      [gKey]: current.filter((opt) => !isOptionEqual(opt, option)),
     }
   } else {
     if (group.maxSelection && current.length >= group.maxSelection) {
@@ -84,24 +100,32 @@ function toggleMultiOption(group, option) {
     }
     selectedMulti.value = {
       ...selectedMulti.value,
-      [group.id]: [...current, option],
+      [gKey]: [...current, option],
     }
   }
 }
 
+function isSingleSelected(group, option) {
+  const gKey = getGroupKey(group)
+  const selected = selectedSingle.value[gKey]
+  return isOptionEqual(selected, option)
+}
+
 function isMultiSelected(group, option) {
-  const current = selectedMulti.value[group.id] || []
-  return current.some((opt) => (opt.id ?? opt.syncId) === (option.id ?? option.syncId))
+  const gKey = getGroupKey(group)
+  const current = selectedMulti.value[gKey] || []
+  return current.some((opt) => isOptionEqual(opt, option))
 }
 
 const allSelectedOptions = computed(() => {
   const result = []
   for (const group of props.variantGroups) {
+    const gKey = getGroupKey(group)
     if (group.selectionType === 'multiple') {
-      const opts = selectedMulti.value[group.id] || []
+      const opts = selectedMulti.value[gKey] || []
       result.push(...opts)
     } else {
-      const opt = selectedSingle.value[group.id]
+      const opt = selectedSingle.value[gKey]
       if (opt) {
         result.push(opt)
       }
@@ -132,8 +156,9 @@ const totalPrice = computed(() => {
 
 const validationError = computed(() => {
   for (const group of props.variantGroups) {
+    const gKey = getGroupKey(group)
     if (group.selectionType === 'multiple') {
-      const current = selectedMulti.value[group.id] || []
+      const current = selectedMulti.value[gKey] || []
       const minReq = group.isRequired ? Math.max(1, group.minSelection || 1) : 0
       if (current.length < minReq) {
         return `Pilih minimal ${minReq} opsi untuk ${group.name}`
@@ -142,7 +167,7 @@ const validationError = computed(() => {
         return `Pilih maksimal ${group.maxSelection} opsi untuk ${group.name}`
       }
     } else {
-      if (group.isRequired && !selectedSingle.value[group.id]) {
+      if (group.isRequired && !selectedSingle.value[gKey]) {
         return `Silakan pilih salah satu opsi untuk ${group.name}`
       }
     }
@@ -254,11 +279,11 @@ function handleConfirm() {
             <template v-else>
               <button
                 v-for="opt in group.options"
-                :key="opt.id ?? opt.syncId"
+                :key="opt.id ?? opt.syncId ?? opt.name"
                 type="button"
                 class="flex items-center justify-between rounded-xl border p-2.5 text-left text-xs transition cursor-pointer"
                 :class="
-                  selectedSingle[group.id]?.id === opt.id || selectedSingle[group.id]?.syncId === opt.syncId
+                  isSingleSelected(group, opt)
                     ? 'border-primary bg-primary/5 text-primary dark:border-indigo-500 dark:bg-indigo-950/30 dark:text-indigo-300 font-semibold'
                     : 'border-zinc-200/80 bg-white dark:border-slate-700/60 dark:bg-[#1A2234] text-ink-primary hover:border-zinc-300'
                 "
@@ -268,13 +293,13 @@ function handleConfirm() {
                   <span
                     class="flex size-4 shrink-0 items-center justify-center rounded-full border"
                     :class="
-                      selectedSingle[group.id]?.id === opt.id || selectedSingle[group.id]?.syncId === opt.syncId
+                      isSingleSelected(group, opt)
                         ? 'border-primary dark:border-indigo-500'
                         : 'border-zinc-300 dark:border-slate-600'
                     "
                   >
                     <span
-                      v-if="selectedSingle[group.id]?.id === opt.id || selectedSingle[group.id]?.syncId === opt.syncId"
+                      v-if="isSingleSelected(group, opt)"
                       class="size-2 rounded-full bg-primary dark:bg-indigo-500"
                     />
                   </span>

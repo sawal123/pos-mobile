@@ -109,9 +109,14 @@ export function usePullToRefresh({ root, onRefresh, threshold = PULL_TO_REFRESH_
 
   function onTouchStart(event) {
     const touch = event.touches[0]
+    const activeEl = typeof document !== 'undefined' ? document.activeElement : null
+    const isTypingInField =
+      activeEl instanceof Element &&
+      Boolean(activeEl.closest('input, textarea, select, [contenteditable]'))
     if (
       !touch ||
       isRefreshing.value ||
+      isTypingInField ||
       !isAtScrollTop() ||
       isInteractiveTarget(event.target) ||
       hasScrolledAncestor(event.target, listenerTarget)

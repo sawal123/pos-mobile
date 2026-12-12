@@ -242,6 +242,14 @@ export function deriveSyncUiStatus({
       }
     }
 
+    if (acceptance === 'rejected' || rawInflight?.rejectionCode) {
+      return {
+        status: SYNC_UI_RESTRICTED,
+        label: 'Tidak diizinkan',
+        detail: 'Pengiriman sebelumnya ditolak server untuk peran ini. Data lokal tetap aman.',
+      }
+    }
+
     if (acceptance === 'unknown' || reconciliationRequired === true) {
       return {
         status: SYNC_UI_RECONCILIATION_REQUIRED,

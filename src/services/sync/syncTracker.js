@@ -7,6 +7,7 @@ import { useProductStore } from '@/stores/productStore'
 import { useShiftStore } from '@/stores/shiftStore'
 import { useTransactionStore } from '@/stores/transactionStore'
 import { usePromoStore } from '@/stores/promoStore'
+import { useVariantStore } from '@/stores/variantStore'
 
 import { SYNC_BUSINESS_ENTITY_ID, SYNC_ENTITY_TYPES, SYNC_RESERVED_CATEGORY } from './syncConstants'
 
@@ -42,6 +43,7 @@ export function createSyncChangeTracker({ pinia, queueService, stores = {} }) {
   const transactionStore = stores.transactionStore ?? useTransactionStore(pinia)
   const shiftStore = stores.shiftStore ?? useShiftStore(pinia)
   const promoStore = stores.promoStore ?? usePromoStore(pinia)
+  const variantStore = stores.variantStore ?? (pinia ? useVariantStore(pinia) : null)
   const cloudSessionStore = stores.cloudSessionStore ?? (pinia ? useCloudSessionStore(pinia) : null)
 
   const stopHandlers = []
@@ -440,6 +442,32 @@ export function createSyncChangeTracker({ pinia, queueService, stores = {} }) {
       enqueueDelete(SYNC_ENTITY_TYPES.PROMO, id)
     })
   })
+
+  // ---- VARIANT GROUP ----
+  if (variantStore) {
+    track(variantStore, 'upsertGroup', ({ args, after }) => {
+      const [group] = args
+      after(() => {
+        const targetGroup =
+          variantStore.groups.find(
+            (g) =>
+              String(g.id).toLowerCase() === String(group?.id).toLowerCase() ||
+              (g.syncId && group?.syncId && String(g.syncId).toLowerCase() === String(group.syncId).toLowerCase()),
+          ) || group
+        if (targetGroup) {
+          const syncId = targetGroup.syncId || targetGroup.id
+          enqueueUpsert(SYNC_ENTITY_TYPES.VARIANT_GROUP, syncId, targetGroup)
+        }
+      })
+    })
+
+    track(variantStore, 'removeGroup', ({ args, after }) => {
+      const [id] = args
+      after(() => {
+        enqueueDelete(SYNC_ENTITY_TYPES.VARIANT_GROUP, id)
+      })
+    })
+  }
 
   return {
     dispose() {

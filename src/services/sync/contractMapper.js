@@ -94,6 +94,7 @@ export async function mapOutboxEntries(
     cash_ledger: [],
     stock_movements: [],
     promos: [],
+    variant_groups: [],
     deletions: [],
   }
 
@@ -118,6 +119,7 @@ export async function mapOutboxEntries(
         [SYNC_ENTITY_TYPES.CUSTOMER]: 'customers',
         [SYNC_ENTITY_TYPES.EXPENSE]: 'expenses',
         [SYNC_ENTITY_TYPES.PROMO]: 'promos',
+        [SYNC_ENTITY_TYPES.VARIANT_GROUP]: 'variant_groups',
       }
 
       const tombstoneTarget = tombstoneEntities[entityType]
@@ -359,6 +361,25 @@ export async function mapOutboxEntries(
       }
       if (payload.isSellable !== undefined || payload.is_sellable !== undefined) {
         productChange.is_sellable = payload.isSellable !== undefined ? Boolean(payload.isSellable) : Boolean(payload.is_sellable)
+      }
+      const rawGroupIds = Array.isArray(payload.variantGroupIds)
+        ? payload.variantGroupIds
+        : (Array.isArray(payload.variant_group_ids) ? payload.variant_group_ids : [])
+      if (rawGroupIds.length > 0) {
+        const variantGroupSyncIds = []
+        for (const gid of rawGroupIds) {
+          if (isUuid(gid)) {
+            variantGroupSyncIds.push(gid.toLowerCase())
+          } else {
+            const resolvedGid = await activeRegistry.resolveSyncId(SYNC_ENTITY_TYPES.VARIANT_GROUP, gid)
+            if (isUuid(resolvedGid)) {
+              variantGroupSyncIds.push(resolvedGid.toLowerCase())
+            }
+          }
+        }
+        productChange.variant_group_sync_ids = variantGroupSyncIds
+      } else if (payload.variantGroupIds !== undefined || payload.variant_group_ids !== undefined) {
+        productChange.variant_group_sync_ids = []
       }
       const prodBaseVer = extractServerSyncVersion(serverVersions, 'products', syncId)
       if (prodBaseVer !== undefined) {
@@ -1263,7 +1284,62 @@ export async function mapOutboxEntries(
       continue
     }
 
-    // ── 12. Unknown entity type fallback
+    // ── 12. Variant Group mapping
+    if (entityType === SYNC_ENTITY_TYPES.VARIANT_GROUP) {
+      const vgId = payload.syncId ?? payload.id ?? entityId
+      const syncId = isUuid(vgId) ? vgId.toLowerCase() : await activeRegistry.resolveSyncId(SYNC_ENTITY_TYPES.VARIANT_GROUP, vgId)
+      if (!isUuid(syncId)) {
+        blocked.push({
+          queueId,
+          entityType,
+          entityId,
+          operation,
+          code: 'INVALID_SYNC_ID',
+          message: 'Failed to resolve valid UUID for variant group',
+        })
+        continue
+      }
+
+      const rawOptions = Array.isArray(payload.options) ? payload.options : []
+      const options = []
+      for (let i = 0; i < rawOptions.length; i++) {
+        const opt = rawOptions[i]
+        const optId = opt.syncId ?? opt.sync_id ?? opt.id
+        const optSyncId = isUuid(optId) ? optId.toLowerCase() : await activeRegistry.resolveSyncId('variant_option', optId || `${syncId}_opt_${i}`)
+        options.push({
+          sync_id: optSyncId,
+          name: (opt.name || '').trim(),
+          price_adjustment: Math.max(0, Math.round(Number(opt.priceAdjustment ?? opt.price_adjustment ?? 0))),
+          cost_adjustment: Math.max(0, Math.round(Number(opt.costAdjustment ?? opt.cost_adjustment ?? 0))),
+          is_default: Boolean(opt.isDefault ?? opt.is_default),
+          sort_order: Number(opt.sortOrder ?? opt.sort_order ?? (i + 1)),
+          status: opt.status || 'active',
+        })
+      }
+
+      const groupChange = {
+        sync_id: syncId,
+        name: (payload.name || '').trim(),
+        selection_type: payload.selectionType || payload.selection_type || 'single',
+        is_required: Boolean(payload.isRequired ?? payload.is_required),
+        min_selection: Number(payload.minSelection ?? payload.min_selection ?? (payload.isRequired ? 1 : 0)),
+        max_selection: (payload.selectionType || payload.selection_type) === 'single' ? 1 : (payload.maxSelection ?? payload.max_selection ?? null),
+        sort_order: Number(payload.sortOrder ?? payload.sort_order ?? 0),
+        status: payload.status || 'active',
+        options,
+      }
+
+      const vgBaseVer = extractServerSyncVersion(serverVersions, 'variant_groups', syncId)
+      if (vgBaseVer !== undefined) {
+        groupChange.base_sync_version = vgBaseVer
+      }
+
+      changes.variant_groups.push(groupChange)
+      mappedQueueIds.push(queueId)
+      continue
+    }
+
+    // ── 13. Unknown entity type fallback
     blocked.push({
       queueId,
       entityType,

@@ -770,6 +770,9 @@ export function buildBusinessSwitchConfirmation({
   localBusiness,
   cloudBusiness,
   cloudOutlet = null,
+  hasOfflineData = false,
+  offlineProductsCount = 0,
+  offlineTransactionsCount = 0,
 } = {}) {
   const localName = localBusiness?.name || 'Bisnis lokal'
   const localType = formatBusinessTypeForMismatch(localBusiness?.type)
@@ -790,6 +793,33 @@ export function buildBusinessSwitchConfirmation({
     ? `${cloudName} (${cloudType}) — ${targetOutletName}`
     : `${cloudName} (${cloudType})`
 
+  if (hasOfflineData) {
+    const dataDesc = []
+    if (offlineProductsCount > 0) dataDesc.push(`${offlineProductsCount} menu/produk`)
+    if (offlineTransactionsCount > 0) dataDesc.push(`${offlineTransactionsCount} transaksi`)
+    const dataText = dataDesc.join(' dan ') || 'data lokal'
+
+    return {
+      title: isSameBusiness ? 'Beralih Cabang?' : 'Beralih Bisnis?',
+      message:
+        `Ditemukan data offline di perangkat ini (${dataText}) pada ${fromLabel}.\n\n` +
+        `Anda akan menghubungkan akun ke ${toLabel}.\n\n` +
+        `Pilih "Hubungkan & Bawa Data" untuk memindahkan menu dan transaksi offline ke akun Cloud ini agar tidak hilang dan dapat disinkronkan.\n\n` +
+        `Atau pilih "Mulai Bersih" jika ingin memulai dari data kosong/Cloud.`,
+      confirmLabel: 'Hubungkan & Bawa Data',
+      altConfirmLabel: 'Mulai Bersih dari Cloud',
+      cancelLabel: 'Batal',
+      hasOfflineData: true,
+      offlineProductsCount,
+      offlineTransactionsCount,
+      localName,
+      localType,
+      cloudName,
+      cloudType,
+      cloudOutletName: targetOutletName,
+    }
+  }
+
   return {
     title: isSameBusiness ? 'Beralih Cabang?' : 'Beralih Bisnis?',
     message:
@@ -800,6 +830,7 @@ export function buildBusinessSwitchConfirmation({
       'Apakah Anda ingin melanjutkan?',
     confirmLabel: 'Simpan & Beralih',
     cancelLabel: 'Batal',
+    hasOfflineData: false,
     localName,
     localType,
     cloudName,

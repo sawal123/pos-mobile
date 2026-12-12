@@ -67,7 +67,14 @@ function parseJsonValue(value, fallback) {
     return fallback
   }
 
-  return JSON.parse(value)
+  try {
+    return JSON.parse(value)
+  } catch {
+    if (typeof value === 'string') {
+      return value
+    }
+    return fallback
+  }
 }
 
 export function deserializeTransactionRows(rows) {

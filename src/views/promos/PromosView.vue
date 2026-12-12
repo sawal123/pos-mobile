@@ -109,6 +109,12 @@ function handlePromoSaved(savedPromo) {
   selectedPromoToEdit.value = null
 }
 
+function formatPercentValue(value) {
+  const num = Number(value ?? 0)
+  if (!Number.isFinite(num) || num <= 0) return 0
+  return num > 100 ? Math.round((num / 100) * 100) / 100 : num
+}
+
 function getScopeLabel(promo) {
   if (promo.scope === 'product' || promo.scope === 'item') {
     const count = promo.targets
@@ -346,7 +352,7 @@ function formatValidity(promo) {
                   : 'bg-primary/12 text-primary dark:bg-indigo-400/20 dark:text-indigo-300',
               ]"
             >
-              {{ promo.discountType === 'percent' ? `${promo.discountValue}% OFF` : `Diskon ${formatCurrency(promo.discountValue)}` }}
+              {{ promo.discountType === 'percent' ? `${formatPercentValue(promo.discountValue)}% OFF` : `Diskon ${formatCurrency(promo.discountValue)}` }}
             </span>
 
             <span

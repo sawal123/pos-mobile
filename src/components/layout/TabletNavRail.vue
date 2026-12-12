@@ -69,8 +69,8 @@ function handleNavClick(event, item, navigate) {
   <aside
     :class="[
       isDrawer
-        ? 'flex h-full w-full flex-col bg-card'
-        : 'hidden w-64 shrink-0 border-r border-zinc-200/80 bg-card md:sticky md:top-0 md:flex md:h-screen md:flex-col md:self-start shadow-[1px_0_12px_rgba(0,0,0,0.03)] dark:border-slate-700/60 z-20',
+        ? 'safe-area-top flex h-full w-full flex-col bg-card'
+        : 'safe-area-top hidden w-64 shrink-0 border-r border-zinc-200/80 bg-card md:sticky md:top-0 md:flex md:h-screen md:flex-col md:self-start shadow-[1px_0_12px_rgba(0,0,0,0.03)] dark:border-slate-700/60 z-20',
     ]"
   >
     <!-- Brand Header -->

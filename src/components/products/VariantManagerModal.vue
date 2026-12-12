@@ -36,11 +36,19 @@ const groupForm = reactive({
 
 const formError = ref('')
 
-function generateUniqueId(prefix = 'vg') {
-  if (globalThis.crypto?.randomUUID) {
-    return `${prefix}-${globalThis.crypto.randomUUID()}`
+function generateUuid() {
+  if (typeof globalThis.crypto?.randomUUID === 'function') {
+    return globalThis.crypto.randomUUID()
   }
-  return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0
+    const v = c === 'x' ? r : (r & 0x3) | 0x8
+    return v.toString(16)
+  })
+}
+
+function isUuid(val) {
+  return typeof val === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(val)
 }
 
 function openCreate() {
@@ -96,13 +104,19 @@ function handleSave() {
 
   const validOptions = groupForm.options
     .filter((opt) => opt.name && opt.name.trim())
-    .map((opt, i) => ({
-      id: opt.id || generateUniqueId('opt'),
-      name: opt.name.trim(),
-      priceAdjustment: Math.max(0, Number(opt.priceAdjustment || 0)),
-      costAdjustment: Math.max(0, Number(opt.costAdjustment || 0)),
-      sortOrder: i + 1,
-    }))
+    .map((opt, i) => {
+      const optId = opt.id || generateUuid()
+      const optSyncId = opt.syncId || opt.sync_id || (isUuid(optId) ? optId : generateUuid())
+      return {
+        id: optId,
+        syncId: optSyncId,
+        sync_id: optSyncId,
+        name: opt.name.trim(),
+        priceAdjustment: Math.max(0, Number(opt.priceAdjustment || 0)),
+        costAdjustment: Math.max(0, Number(opt.costAdjustment || 0)),
+        sortOrder: i + 1,
+      }
+    })
 
   if (validOptions.length === 0) {
     formError.value = 'Minimal masukkan 1 nama opsi varian yang valid.'
@@ -117,8 +131,8 @@ function handleSave() {
       )
     : null
 
-  const id = existingGroup?.id || generateUniqueId('vg')
-  const syncId = existingGroup?.syncId || id
+  const id = existingGroup?.id || generateUuid()
+  const syncId = existingGroup?.syncId || (isUuid(id) ? id : generateUuid())
 
   const groupPayload = {
     id,

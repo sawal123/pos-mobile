@@ -1132,9 +1132,11 @@ export function createSyncPullService({
 
         // When initializing from Cloud into a fresh/linked workspace and Cloud is empty,
         // clear any offline template/dummy products so the workspace accurately mirrors Cloud.
+        // Never clear products if the workspace has real user data (e.g. transactions, cash entries).
         if (productStore) {
           const remoteProducts = productStore.products.filter((p) => isUuid(p.id))
-          if (remoteProducts.length === 0 && productStore.products.length > 0) {
+          const hasUserData = allTransactionIds.size > 0 || allCashEntryIds.size > 0
+          if (!hasUserData && remoteProducts.length === 0 && productStore.products.length > 0) {
             productStore.$patch({
               products: [],
               categories: [],
@@ -1435,12 +1437,13 @@ export function createSyncPullService({
     }
 
     const hasRemoteProducts = Boolean(productStore?.products?.some((p) => isUuid(p.id)))
-    const nextCategories = (isInitialCloudPull && !hasRemoteProducts)
+    const hasUserData = baselineTransactionIds.size > 0 || baselineCashEntryIds.size > 0
+    const nextCategories = (isInitialCloudPull && !hasRemoteProducts && !hasUserData)
       ? []
       : (productStore ? [...productStore.categories] : [])
     const nextProducts = productStore
       ? productStore.products
-          .filter((p) => !isInitialCloudPull || isUuid(p.id))
+          .filter((p) => !isInitialCloudPull || isUuid(p.id) || hasUserData)
           .map((p) => ({ ...p }))
       : []
     const nextCustomers = customerStore ? customerStore.customers.map((c) => ({ ...c })) : []

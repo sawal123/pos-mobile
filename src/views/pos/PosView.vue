@@ -113,12 +113,16 @@ function handleScanned(code, { fromCamera = true } = {}) {
 function adjustLastScannedProductQty(delta) {
   const product = lastScannedProduct.value
   if (!product) return
+  const existing = items.value.find(
+    (item) => String(item.productId ?? item.id) === String(product.id),
+  )
   if (delta > 0) {
-    cartStore.addItem(product)
+    if (existing) {
+      cartStore.increaseQty(existing.id)
+    } else {
+      cartStore.addItem(product)
+    }
   } else {
-    const existing = items.value.find(
-      (item) => String(item.productId ?? item.id) === String(product.id),
-    )
     if (existing) {
       cartStore.decreaseQty(existing.id)
     }

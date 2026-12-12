@@ -36,6 +36,10 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  initialBusinessName: {
+    type: String,
+    default: '',
+  },
 })
 
 const emit = defineEmits([
@@ -180,6 +184,7 @@ function handleOffline() {
         :disabled="disabled"
         :initial-email="initialEmail"
         :initial-name="initialName"
+        :initial-business-name="initialBusinessName"
         @submit="handleRegisterSubmit"
         @switch-tab="setTab"
         @google-click="handleGoogleClick"

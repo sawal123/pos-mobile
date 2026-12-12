@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import CartSummary from '@/components/pos/CartSummary.vue'
+import PaymentMethodCard from '@/components/payment/PaymentMethodCard.vue'
 import PaymentSuccessModal from '@/components/payment/PaymentSuccessModal.vue'
 import ReceiptContent from '@/components/receipt/ReceiptContent.vue'
 import TransactionCard from '@/components/transaction/TransactionCard.vue'
@@ -207,6 +208,13 @@ describe('UI Improvements & Master Payment Methods', () => {
       global: { plugins: [pinia] },
     })
 
+    // Initially no payment method active
+    expect(wrapper.find('[data-testid="cash-summary-section"]').exists()).toBe(false)
+
+    // Klik metode Tunai
+    const tunaiBtn = wrapper.findAll('button').find((b) => b.text().includes('Tunai'))
+    await tunaiBtn.trigger('click')
+
     // Cash summary section exists in Ringkasan Pembayaran
     const cashSummary = wrapper.find('[data-testid="cash-summary-section"]')
     expect(cashSummary.exists()).toBe(true)
@@ -297,5 +305,29 @@ describe('UI Improvements & Master Payment Methods', () => {
     for (const btn of statusBtns) {
       expect(btn.find('svg').exists()).toBe(true)
     }
+  })
+
+  it('10. PaymentView tidak ada tanda select metode pembayaran yang aktif secara default', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+
+    const cartStore = useCartStore()
+    cartStore.addItem({ id: 'p1', name: 'Es Kopi', price: 20000 })
+
+    const wrapper = mount(PaymentView, {
+      global: { plugins: [pinia] },
+    })
+
+    const methodCards = wrapper.findAllComponents(PaymentMethodCard)
+    expect(methodCards.length).toBeGreaterThan(0)
+    for (const card of methodCards) {
+      expect(card.props('active')).toBe(false)
+      expect(card.text()).toContain('Pilih')
+      expect(card.text()).not.toContain('Dipilih')
+    }
+
+    const desktopSubmit = wrapper.find('[data-testid="desktop-submit-payment"]')
+    expect(desktopSubmit.attributes('disabled')).toBeDefined()
+    expect(desktopSubmit.text()).toContain('Pilih Metode Pembayaran')
   })
 })

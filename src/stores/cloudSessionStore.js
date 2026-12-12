@@ -52,6 +52,7 @@ import {
   LOCAL_WORKSPACE_ID,
   WORKSPACE_SWITCH_RESULT,
   cloudWorkspaceId,
+  mergeWorkspaceSnapshotIntoActive,
   readWorkspaceRegistryStrict,
   recoverPendingWorkspaceSwitch,
   resolveActiveWorkspaceId,
@@ -430,6 +431,10 @@ export const useCloudSessionStore = defineStore('cloudSession', () => {
     }),
   )
 
+  const requireDeviceRegistration = computed(
+    () => role.value === ROLE_CASHIER || pushPolicy.value.role === ROLE_CASHIER,
+  )
+
   const isOperationalContextActive = computed(
     () =>
       operationalContext.value?.status === 'active' &&
@@ -634,6 +639,20 @@ export const useCloudSessionStore = defineStore('cloudSession', () => {
     const sameWorkspace = Boolean(targetWorkspaceId) && currentActiveId === targetWorkspaceId
     const freshLocal = currentActiveId === LOCAL_WORKSPACE_ID && !occupied
 
+    let offlineProductsCount = 0
+    let offlineTransactionsCount = 0
+    if (currentActiveId === LOCAL_WORKSPACE_ID && occupied && _adapter) {
+      try {
+        const prodData = typeof _adapter.loadProducts === 'function' ? await _adapter.loadProducts() : null
+        offlineProductsCount = Array.isArray(prodData?.products) ? prodData.products.length : 0
+        const txData = typeof _adapter.loadTransactions === 'function' ? await _adapter.loadTransactions() : null
+        offlineTransactionsCount = Array.isArray(txData) ? txData.length : 0
+      } catch {
+        // non-blocking
+      }
+    }
+    const hasOfflineData = currentActiveId === LOCAL_WORKSPACE_ID && (offlineProductsCount > 0 || offlineTransactionsCount > 0)
+
     return {
       targetWorkspaceId,
       currentActiveId,
@@ -642,6 +661,9 @@ export const useCloudSessionStore = defineStore('cloudSession', () => {
       occupied,
       sameWorkspace,
       freshLocal,
+      hasOfflineData,
+      offlineProductsCount,
+      offlineTransactionsCount,
       // The target must always be materialised through the durable switching
       // protocol whenever it is not already the active workspace — including on
       // a fresh device. This keeps the registry write inside the journaled,
@@ -659,6 +681,9 @@ export const useCloudSessionStore = defineStore('cloudSession', () => {
     targetWorkspaceId = null,
     currentActiveId = null,
     previousOperationalContext = null,
+    hasOfflineData = false,
+    offlineProductsCount = 0,
+    offlineTransactionsCount = 0,
   }) {
     pendingSwitch.value = {
       localBusiness,
@@ -671,7 +696,17 @@ export const useCloudSessionStore = defineStore('cloudSession', () => {
       localWorkspaceId: currentActiveId,
       targetWorkspaceId,
       previousOperationalContext,
-      confirmation: buildBusinessSwitchConfirmation({ localBusiness, cloudBusiness, cloudOutlet }),
+      hasOfflineData,
+      offlineProductsCount,
+      offlineTransactionsCount,
+      confirmation: buildBusinessSwitchConfirmation({
+        localBusiness,
+        cloudBusiness,
+        cloudOutlet,
+        hasOfflineData,
+        offlineProductsCount,
+        offlineTransactionsCount,
+      }),
       detectedAt: new Date().toISOString(),
     }
     operationalContext.value = {
@@ -2238,8 +2273,14 @@ export const useCloudSessionStore = defineStore('cloudSession', () => {
    *
    * @param {object} [options]
    * @param {boolean} [options.confirmed=false] The user confirmed the switch.
+   * @param {boolean} [options.autoSyncRunning=false]
+   * @param {boolean} [options.migrateFromSource=false] Migrate offline data to new cloud workspace.
    */
-  async function activateOperationalContext({ confirmed = false, autoSyncRunning = false } = {}) {
+  async function activateOperationalContext({
+    confirmed = false,
+    autoSyncRunning = false,
+    migrateFromSource = false,
+  } = {}) {
     const business = selectedBusiness.value
     const outlet = selectedOutlet.value
 
@@ -2300,6 +2341,9 @@ export const useCloudSessionStore = defineStore('cloudSession', () => {
         targetWorkspaceId: switchInfo.targetWorkspaceId,
         currentActiveId: switchInfo.currentActiveId,
         previousOperationalContext: operationalContext.value ? { ...operationalContext.value } : null,
+        hasOfflineData: switchInfo.hasOfflineData,
+        offlineProductsCount: switchInfo.offlineProductsCount,
+        offlineTransactionsCount: switchInfo.offlineTransactionsCount,
       })
       error.value = null
       return {
@@ -2369,6 +2413,7 @@ export const useCloudSessionStore = defineStore('cloudSession', () => {
         targetWorkspaceId: switchInfo.targetWorkspaceId,
         targetMeta,
         autoSyncRunning,
+        migrateFromSource,
         hooks: {
           // 6. update business identity (durably, before the registry commits).
           onTargetMaterialised: async () => {
@@ -2393,6 +2438,17 @@ export const useCloudSessionStore = defineStore('cloudSession', () => {
         }
         error.value = result.message
         return result
+      }
+
+      if (migrateFromSource) {
+        try {
+          const { backfillUnsyncedTransactions } = await import('@/services/sync/syncBackfillService')
+          const { createSyncQueueService } = await import('@/services/sync/syncQueueService')
+          const queueService = createSyncQueueService({ adapter: _adapter, scheduler: _scheduler })
+          await backfillUnsyncedTransactions({ pinia: null, queueService, adapter: _adapter })
+        } catch (e) {
+          console.warn('Failed to backfill transactions after workspace migration:', e)
+        }
       }
 
       activeWorkspaceId.value = result.activeWorkspaceId
@@ -2544,6 +2600,102 @@ export const useCloudSessionStore = defineStore('cloudSession', () => {
     }
     error.value = null
     return { ok: true, code: 'BUSINESS_SWITCH_DECLINED' }
+  }
+
+  /**
+   * Restore/merge offline data from a saved workspace snapshot (e.g. `local:default`)
+   * into the currently active Cloud workspace.
+   */
+  async function restoreOfflineDataIntoCloud({ sourceWorkspaceId = LOCAL_WORKSPACE_ID } = {}) {
+    let adapter = _adapter
+    if (!adapter) {
+      try {
+        const { resolvePersistenceAdapter } = await import('@/services/database')
+        adapter = await resolvePersistenceAdapter()
+      } catch {
+        // ignore
+      }
+    }
+    if (!adapter) {
+      return { ok: false, code: 'STORAGE_UNAVAILABLE', message: 'Adapter penyimpanan tidak tersedia.' }
+    }
+    return mergeWorkspaceSnapshotIntoActive({
+      adapter,
+      scheduler: _scheduler,
+      sourceWorkspaceId,
+    })
+  }
+
+  /**
+   * Detect any offline workspace backup or safety backup available on this device.
+   */
+  async function detectOfflineBackup() {
+    let adapter = _adapter
+    if (!adapter) {
+      try {
+        const { resolvePersistenceAdapter } = await import('@/services/database')
+        adapter = await resolvePersistenceAdapter()
+      } catch {
+        // ignore
+      }
+    }
+    if (!adapter) return null
+    try {
+      // 1. local:default
+      if (typeof adapter.loadWorkspaceSnapshot === 'function') {
+        try {
+          const snap = await adapter.loadWorkspaceSnapshot(LOCAL_WORKSPACE_ID)
+          const products = Array.isArray(snap?.products) ? snap.products.length : 0
+          const transactions = Array.isArray(snap?.transactions) ? snap.transactions.length : 0
+          if (products > 0 || transactions > 0) {
+            return { sourceId: LOCAL_WORKSPACE_ID, products, transactions }
+          }
+        } catch {
+          // ignore
+        }
+      }
+      // 2. Registry other workspaces
+      if (typeof adapter.loadWorkspaceRegistry === 'function') {
+        try {
+          const reg = await adapter.loadWorkspaceRegistry()
+          const active = reg?.activeWorkspaceId ?? activeWorkspaceId.value
+          for (const [wsId] of Object.entries(reg?.workspaces ?? {})) {
+            if (wsId === active) continue
+            try {
+              const snap = await adapter.loadWorkspaceSnapshot(wsId)
+              const products = Array.isArray(snap?.products) ? snap.products.length : 0
+              const transactions = Array.isArray(snap?.transactions) ? snap.transactions.length : 0
+              if (products > 0 || transactions > 0) {
+                return { sourceId: wsId, products, transactions }
+              }
+            } catch {
+              // ignore
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+      // 3. Safety backup in localStorage
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const raw = localStorage.getItem('netkasir.local_safety_backup.v1')
+          if (raw) {
+            const parsed = JSON.parse(raw)
+            const products = Array.isArray(parsed?.products) ? parsed.products.length : 0
+            const transactions = Array.isArray(parsed?.transactions) ? parsed.transactions.length : 0
+            if (products > 0 || transactions > 0) {
+              return { sourceId: 'safety_backup', products, transactions }
+            }
+          }
+        }
+      } catch {
+        // ignore
+      }
+    } catch {
+      return null
+    }
+    return null
   }
 
   /**
@@ -2900,6 +3052,14 @@ export const useCloudSessionStore = defineStore('cloudSession', () => {
         const storedId = await targetAdapter.loadDeviceIdentifier()
         if (storedId) {
           deviceIdentifier.value = storedId
+        } else if (typeof targetAdapter.loadSyncPullBinding === 'function') {
+          const pb = await targetAdapter.loadSyncPullBinding()
+          if (pb?.deviceIdentifier && pb.deviceIdentifier.trim()) {
+            deviceIdentifier.value = pb.deviceIdentifier.trim()
+            if (typeof targetAdapter.saveDeviceIdentifier === 'function') {
+              await targetAdapter.saveDeviceIdentifier(deviceIdentifier.value)
+            }
+          }
         }
       } catch {
         // non-blocking
@@ -3500,6 +3660,7 @@ export const useCloudSessionStore = defineStore('cloudSession', () => {
     isWorkspaceAligned,
     requiresBusinessSwitch,
     pushPolicy,
+    requireDeviceRegistration,
     canPerformCloudPush,
     isCashierContext,
     syncCapabilitySummary,
@@ -3536,6 +3697,8 @@ export const useCloudSessionStore = defineStore('cloudSession', () => {
     activateOperationalContext,
     confirmBusinessSwitch,
     cancelBusinessSwitch,
+    restoreOfflineDataIntoCloud,
+    detectOfflineBackup,
     recoverInterruptedWorkspaceSwitch,
     doRegisterDevice,
     pairDeviceWithCode,

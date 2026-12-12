@@ -218,6 +218,8 @@ async function mapServerConflictToQueueSnapshot(conflict, envelope, activeRegist
     shifts: SYNC_ENTITY_TYPES.SHIFT,
     cash_ledger: SYNC_ENTITY_TYPES.CASH_ENTRY,
     stock_movements: SYNC_ENTITY_TYPES.STOCK_MOVEMENT,
+    promos: SYNC_ENTITY_TYPES.PROMO,
+    variant_groups: SYNC_ENTITY_TYPES.VARIANT_GROUP,
   }
   const targetEntityType = entityTypeMap[entity]
   if (!targetEntityType) {
@@ -409,6 +411,8 @@ async function mapServerConflictToQueueSnapshot(conflict, envelope, activeRegist
     shifts: SYNC_ENTITY_TYPES.SHIFT,
     cash_ledger: SYNC_ENTITY_TYPES.CASH_ENTRY,
     stock_movements: SYNC_ENTITY_TYPES.STOCK_MOVEMENT,
+    promos: SYNC_ENTITY_TYPES.PROMO,
+    variant_groups: SYNC_ENTITY_TYPES.VARIANT_GROUP,
   }
   if (genericEntities[entity]) {
     const targetType = genericEntities[entity]
@@ -491,7 +495,8 @@ export function createSyncPushService({
       accumulated.shifts.length + additions.shifts.length > MAX_ENTITY_PER_TYPE ||
       accumulated.sales.length + additions.sales.length > MAX_ENTITY_PER_TYPE ||
       accumulated.sale_items.length + additions.sale_items.length > MAX_ENTITY_PER_TYPE ||
-      accumulated.expenses.length + additions.expenses.length > MAX_ENTITY_PER_TYPE
+      accumulated.expenses.length + additions.expenses.length > MAX_ENTITY_PER_TYPE ||
+      (accumulated.variant_groups?.length || 0) + (additions.variant_groups?.length || 0) > MAX_ENTITY_PER_TYPE
     )
   }
 
@@ -507,6 +512,7 @@ export function createSyncPushService({
       changes.cash_ledger.length > MAX_ENTITY_PER_TYPE ||
       changes.stock_movements.length > MAX_ENTITY_PER_TYPE ||
       (changes.promos?.length || 0) > MAX_ENTITY_PER_TYPE ||
+      (changes.variant_groups?.length || 0) > MAX_ENTITY_PER_TYPE ||
       changes.deletions.length > MAX_ENTITY_PER_TYPE
     )
   }
@@ -546,7 +552,15 @@ export function createSyncPushService({
       const selectedBusiness = options.context?.selectedBusiness ?? cloudStore?.selectedBusiness
       const selectedOutlet = options.context?.selectedOutlet ?? cloudStore?.selectedOutlet
       const cloudAccess = options.context?.cloudAccess ?? cloudStore?.cloudAccess
-      const deviceIdentifier = options.context?.deviceIdentifier ?? cloudStore?.deviceIdentifier
+      let deviceIdentifier = options.context?.deviceIdentifier ?? cloudStore?.deviceIdentifier
+      if ((!deviceIdentifier || deviceIdentifier === 'null' || deviceIdentifier === 'undefined') && adapter && typeof adapter.loadDeviceIdentifier === 'function') {
+        try {
+          const storedDevId = await adapter.loadDeviceIdentifier()
+          if (storedDevId && storedDevId !== 'null' && storedDevId !== 'undefined') {
+            deviceIdentifier = storedDevId
+          }
+        } catch {}
+      }
       const registeredDeviceId =
         options.context?.registeredDeviceId ?? cloudStore?.registeredDeviceId
       const role =
@@ -557,7 +571,7 @@ export function createSyncPushService({
       const requireDeviceRegistration =
         options.context?.requireDeviceRegistration !== undefined
           ? options.context.requireDeviceRegistration
-          : (role ? role === 'cashier' || cloudStore?.isCashierContext === true : true)
+          : (role ? role === 'cashier' || cloudStore?.isCashierContext === true : (options.context ? true : false))
 
       const token = options.token ?? (await tokenFetcher())
 
@@ -610,14 +624,16 @@ export function createSyncPushService({
         const guard = await contextGuardService.inspect({ context: guardContext })
         if (!guard.ok) {
           const remaining = await activeQueueService.countPending()
+          const issueSummary = guard.issues?.map(i => `${i.code} (${i.source})`).join(', ') || ''
           return {
             ok: false,
             code: 'SYNC_CONTEXT_GUARD_BLOCKED',
             contextGuardCode: guard.code,
-            message: 'Sync push operation blocked by context guard.',
+            message: `Sync push operation blocked by context guard (${guard.code}${issueSummary ? `: ${issueSummary}` : ''}).`,
             error: {
               code: 'SYNC_CONTEXT_GUARD_BLOCKED',
               contextGuardCode: guard.code,
+              issues: guard.issues,
             },
             remaining,
             sentQueueIds: [],
@@ -1288,6 +1304,7 @@ export function createSyncPushService({
           cash_ledger: [],
           stock_movements: [],
           promos: [],
+          variant_groups: [],
           deletions: [],
         }
 
@@ -1475,6 +1492,7 @@ export function createSyncPushService({
             mapped.changes.cash_ledger.length > 0 ||
             mapped.changes.stock_movements.length > 0 ||
             (mapped.changes.promos?.length || 0) > 0 ||
+            (mapped.changes.variant_groups?.length || 0) > 0 ||
             mapped.changes.deletions.length > 0
 
           if (!isMapped || !hasServerChanges) {
@@ -1534,20 +1552,32 @@ export function createSyncPushService({
             continue
           }
 
-          // Accumulate changes
-          accumulatedChanges.categories.push(...mapped.changes.categories)
-          accumulatedChanges.products.push(...mapped.changes.products)
-          accumulatedChanges.customers.push(...mapped.changes.customers)
-          accumulatedChanges.shifts.push(...mapped.changes.shifts)
-          accumulatedChanges.sales.push(...mapped.changes.sales)
-          accumulatedChanges.sale_items.push(...mapped.changes.sale_items)
-          accumulatedChanges.expenses.push(...mapped.changes.expenses)
-          accumulatedChanges.cash_ledger.push(...mapped.changes.cash_ledger)
-          accumulatedChanges.stock_movements.push(...mapped.changes.stock_movements)
-          if (mapped.changes.promos) {
-            accumulatedChanges.promos.push(...mapped.changes.promos)
+          // Accumulate changes: cashier only pushes sales, sale_items, cash_ledger, stock_movements, shifts, customers
+          if (isCashierSafe) {
+            accumulatedChanges.customers.push(...mapped.changes.customers)
+            accumulatedChanges.shifts.push(...mapped.changes.shifts)
+            accumulatedChanges.sales.push(...mapped.changes.sales)
+            accumulatedChanges.sale_items.push(...mapped.changes.sale_items)
+            accumulatedChanges.cash_ledger.push(...mapped.changes.cash_ledger)
+            accumulatedChanges.stock_movements.push(...mapped.changes.stock_movements)
+          } else {
+            accumulatedChanges.categories.push(...mapped.changes.categories)
+            accumulatedChanges.products.push(...mapped.changes.products)
+            accumulatedChanges.customers.push(...mapped.changes.customers)
+            accumulatedChanges.shifts.push(...mapped.changes.shifts)
+            accumulatedChanges.sales.push(...mapped.changes.sales)
+            accumulatedChanges.sale_items.push(...mapped.changes.sale_items)
+            accumulatedChanges.expenses.push(...mapped.changes.expenses)
+            accumulatedChanges.cash_ledger.push(...mapped.changes.cash_ledger)
+            accumulatedChanges.stock_movements.push(...mapped.changes.stock_movements)
+            if (mapped.changes.promos) {
+              accumulatedChanges.promos.push(...mapped.changes.promos)
+            }
+            if (mapped.changes.variant_groups) {
+              accumulatedChanges.variant_groups.push(...mapped.changes.variant_groups)
+            }
+            accumulatedChanges.deletions.push(...mapped.changes.deletions)
           }
-          accumulatedChanges.deletions.push(...mapped.changes.deletions)
 
           if (entry.entityType === SYNC_ENTITY_TYPES.CATEGORY) {
             const catName = entry.payload?.name || entry.entityId
@@ -2181,6 +2211,7 @@ export function createSyncPushService({
             })
             await adapter.saveSyncPushInflight({
               ...envelope,
+              acceptance: 'rejected',
               rejectionCode: responseCode,
               rejectionAt: new Date().toISOString(),
               rejectionFingerprint: buildPushConditionFingerprint({

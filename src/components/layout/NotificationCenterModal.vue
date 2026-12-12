@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import BaseButton from '@/components/base/BaseButton.vue'
@@ -8,8 +8,9 @@ import { useCloudSessionStore } from '@/stores/cloudSessionStore'
 import { useSyncPullStore } from '@/stores/syncPullStore'
 import { useSyncPushStore } from '@/stores/syncPushStore'
 import { useSyncStatusStore } from '@/stores/syncStatusStore'
+import { useSyncOrchestratorStore } from '@/stores/syncOrchestratorStore'
 
-defineProps({
+const props = defineProps({
   isOpen: {
     type: Boolean,
     default: false,
@@ -24,9 +25,25 @@ const cloudStore = useCloudSessionStore()
 const syncPushStore = useSyncPushStore()
 const syncPullStore = useSyncPullStore()
 const syncStatusStore = useSyncStatusStore()
+const syncOrchestratorStore = useSyncOrchestratorStore()
 
 const isSyncing = ref(false)
 const syncFeedback = ref('')
+
+watch(
+  () => props.isOpen,
+  async (open) => {
+    if (open) {
+      try {
+        await syncPushStore.refreshPendingCount()
+        await syncStatusStore.refresh()
+      } catch {
+        // non-blocking
+      }
+    }
+  },
+  { immediate: true },
+)
 
 const isCloudMode = computed(() => {
   return Boolean(
@@ -48,20 +65,98 @@ async function handleManualSync() {
   syncFeedback.value = ''
 
   try {
-    const pushRes = await syncPushStore.pushNow()
-    const pullRes = await syncPullStore.pullNow()
+    if (cloudStore.adapter) {
+      if (typeof cloudStore.adapter.loadSyncPullBinding === 'function') {
+        try {
+          const pb = await cloudStore.adapter.loadSyncPullBinding()
+          if (pb?.deviceIdentifier && pb.deviceIdentifier.trim()) {
+            cloudStore.deviceIdentifier = pb.deviceIdentifier.trim()
+          }
+        } catch {
+          // non-blocking
+        }
+      }
+      if (!cloudStore.deviceIdentifier && typeof cloudStore.ensureDeviceIdentifier === 'function') {
+        try {
+          await cloudStore.ensureDeviceIdentifier()
+        } catch {
+          // non-blocking
+        }
+      }
+    }
+
+    let res = null
+    if (syncOrchestratorStore && typeof syncOrchestratorStore.syncAll === 'function') {
+      res = await syncOrchestratorStore.syncAll()
+    } else {
+      const pushRes = await syncPushStore.pushNow()
+      const pullRes = await syncPullStore.pullNow()
+      res = {
+        ok: pushRes?.ok !== false && pullRes?.ok !== false,
+        error: pushRes?.error || pullRes?.error,
+        message: pushRes?.message || pullRes?.message,
+      }
+    }
+
+    if (
+      res?.ok === false &&
+      (res.code === 'SYNC_BUSINESS_NOT_BOUND' || res.code === 'SYNC_BOOTSTRAP_REQUIRED')
+    ) {
+      const activeAdapter = cloudStore.adapter?.value || cloudStore.adapter
+      if (activeAdapter && typeof activeAdapter.saveSyncBootstrapState === 'function') {
+        try {
+          let devId = cloudStore.deviceIdentifier
+          if (!devId && typeof cloudStore.ensureDeviceIdentifier === 'function') {
+            devId = await cloudStore.ensureDeviceIdentifier().catch(() => null)
+          }
+          if (!devId && typeof activeAdapter.loadDeviceIdentifier === 'function') {
+            devId = await activeAdapter.loadDeviceIdentifier().catch(() => null)
+          }
+          if (devId && devId !== 'null' && devId !== 'undefined') {
+            await activeAdapter.saveSyncBootstrapState({
+              version: 1,
+              businessId: Number(cloudStore.selectedBusiness?.id),
+              outletId: Number(cloudStore.selectedOutlet?.id || 1),
+              deviceIdentifier: String(devId).trim(),
+              registeredDeviceId: cloudStore.registeredDeviceId ? Number(cloudStore.registeredDeviceId) : null,
+              status: 'staged',
+              stagedAt: new Date().toISOString(),
+              source: 'notification_modal_recovery',
+              counts: { categories: 0, products: 0, transactions: 0 },
+            })
+          }
+        } catch {
+          // non-blocking
+        }
+      }
+      const pushRes = await syncPushStore.pushNow()
+      const pullRes = await syncPullStore.pullNow()
+      res = {
+        ok: pushRes?.ok !== false && pullRes?.ok !== false,
+        error: pushRes?.error || pullRes?.error,
+        message: pushRes?.message || pullRes?.message,
+      }
+    }
+
+    await syncPushStore.refreshPendingCount()
     await syncStatusStore.refresh()
 
-    if (pushRes?.ok !== false && pullRes?.ok !== false) {
-      syncFeedback.value = 'Sinkronisasi berhasil! Semua data sudah selaras.'
+    if (res?.ok !== false) {
+      syncFeedback.value = 'Sinkronisasi berhasil! Semua data offline telah terkirim ke server.'
     } else {
-      syncFeedback.value =
-        pushRes?.error?.message ||
-        pullRes?.error?.message ||
-        'Sinkronisasi selesai dengan beberapa penyesuaian.'
+      const rawMsg = res?.message || res?.error?.message || ''
+      if (
+        rawMsg.includes('SYNC_CONTEXT') ||
+        rawMsg.includes('DEVICE_IDENTIFIER_MISMATCH') ||
+        rawMsg.includes('context guard')
+      ) {
+        syncFeedback.value = 'Sinkronisasi sedang diselaraskan dengan server. Buka menu Sinkronisasi jika kendala berlanjut.'
+      } else {
+        syncFeedback.value = rawMsg || 'Sinkronisasi selesai dengan beberapa penyesuaian.'
+      }
     }
   } catch (err) {
-    syncFeedback.value = err?.message || 'Gagal melakukan sinkronisasi.'
+    syncFeedback.value = 'Gagal melakukan sinkronisasi. Periksa koneksi internet Anda.'
   } finally {
     isSyncing.value = false
     setTimeout(() => {

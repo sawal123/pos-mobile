@@ -327,6 +327,9 @@ function viewAllTransactions() {
               <div class="truncate text-ink-primary dark:text-slate-200">
                 <span class="font-bold">{{ line.qty ?? line.quantity ?? 1 }}x</span>
                 {{ line.name || line.serviceName || 'Item' }}
+                <span v-if="line.variant_summary || line.variantSummary" class="text-[11px] text-primary block truncate font-medium dark:text-indigo-400">
+                  {{ line.variant_summary || line.variantSummary }}
+                </span>
               </div>
               <span class="shrink-0 font-mono text-ink-secondary">
                 {{ formatCurrency(line.subtotal ?? (Number(line.price ?? 0) * Number(line.qty ?? 1))) }}

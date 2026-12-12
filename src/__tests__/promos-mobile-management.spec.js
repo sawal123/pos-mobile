@@ -188,4 +188,61 @@ describe('Mobile Promo Feature & Cashier PIN Confirmation', () => {
     expect(wrapper.text()).toContain('Diskon Latte 50%')
     expect(wrapper.text()).not.toContain('Voucher Nonaktif')
   })
+
+  it('6. PromoCreateModal enforces 1-100 range for percentage discount and shows range slider', async () => {
+    const wrapper = mount(PromoCreateModal, {
+      props: { open: true },
+      global: { plugins: [pinia] },
+    })
+
+    const nameInput = wrapper.find('input[placeholder*="Diskon Kopi Senja"]')
+    await nameInput.setValue('Promo Persen')
+
+    const percentBtn = wrapper.findAll('button').find((b) => b.text().includes('% (Persentase)'))
+    await percentBtn.trigger('click')
+
+    const rangeInput = wrapper.find('[data-testid="promo-percent-range"]')
+    expect(rangeInput.exists()).toBe(true)
+    expect(rangeInput.attributes('min')).toBe('1')
+    expect(rangeInput.attributes('max')).toBe('100')
+
+    const numberInput = wrapper.find('input[type="number"]')
+    expect(numberInput.attributes('min')).toBe('1')
+    expect(numberInput.attributes('max')).toBe('100')
+
+    // Rejects > 100
+    await numberInput.setValue('150')
+    await wrapper.find('[data-testid="submit-promo-btn"]').trigger('click')
+    expect(wrapper.text()).toContain('Diskon persentase harus antara 1% sampai 100%')
+
+    // Accepts 1-100 via range slider
+    await rangeInput.setValue('25')
+    await wrapper.find('[data-testid="submit-promo-btn"]').trigger('click')
+    expect(wrapper.findComponent(PinConfirmationModal).exists()).toBe(true)
+    wrapper.findComponent(PinConfirmationModal).vm.$emit('confirmed')
+    await wrapper.vm.$nextTick()
+
+    expect(promoStore.promos).toHaveLength(1)
+    expect(promoStore.promos[0].discountValue).toBe(25)
+  })
+
+  it('7. PromosView displays normalized 1-100% without basis point terminology', () => {
+    promoStore.setPromos([
+      {
+        id: 'p-1',
+        name: 'Promo Cloud',
+        discountType: 'percent',
+        discountValue: 1000,
+        status: 'active',
+      },
+    ])
+
+    const wrapper = mount(PromosView, {
+      global: { plugins: [pinia, router] },
+    })
+
+    expect(wrapper.text()).toContain('10% OFF')
+    expect(wrapper.text()).not.toContain('1000% OFF')
+    expect(wrapper.text().toLowerCase()).not.toContain('basis point')
+  })
 })

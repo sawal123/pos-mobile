@@ -170,43 +170,47 @@ function handleClose() {
     @close="handleClose"
   >
     <!-- TAB BAR (Only in List Mode) -->
-    <div v-if="mode === 'list'" class="space-y-4" data-testid="ingredient-manager-container">
-      <div class="flex items-center justify-between gap-2 border-b border-zinc-200/80 pb-2 dark:border-slate-800">
-        <div class="flex items-center gap-1">
-          <button
-            type="button"
-            class="rounded-xl px-3 py-1.5 text-xs font-bold transition"
-            :class="
-              activeTab === 'ingredients'
-                ? 'bg-primary text-white shadow-xs'
-                : 'text-ink-secondary hover:bg-zinc-100 dark:hover:bg-slate-800'
-            "
-            @click="activeTab = 'ingredients'"
-          >
-            Persediaan Bahan ({{ activeIngredients.length }})
-          </button>
-          <button
-            type="button"
-            class="rounded-xl px-3 py-1.5 text-xs font-bold transition"
-            :class="
-              activeTab === 'movements'
-                ? 'bg-primary text-white shadow-xs'
-                : 'text-ink-secondary hover:bg-zinc-100 dark:hover:bg-slate-800'
-            "
-            @click="activeTab = 'movements'"
-          >
-            Riwayat Pemotongan Stok
-          </button>
-        </div>
+    <div v-if="mode === 'list'" class="space-y-3.5" data-testid="ingredient-manager-container">
+      <!-- Full-Width Segmented Tab Control -->
+      <div class="grid grid-cols-2 gap-1 rounded-2xl bg-zinc-100 p-1 text-xs dark:bg-slate-800/80">
+        <button
+          type="button"
+          class="flex items-center justify-center gap-1.5 rounded-xl py-2 px-2 text-center text-xs font-bold transition cursor-pointer"
+          :class="
+            activeTab === 'ingredients'
+              ? 'bg-white text-primary shadow-xs dark:bg-slate-700 dark:text-white'
+              : 'text-ink-secondary hover:text-ink-primary dark:text-slate-300'
+          "
+          @click="activeTab = 'ingredients'"
+        >
+          <AppIcon name="stock" class="h-3.5 w-3.5 shrink-0" />
+          <span class="truncate">Persediaan ({{ activeIngredients.length }})</span>
+        </button>
+        <button
+          type="button"
+          class="flex items-center justify-center gap-1.5 rounded-xl py-2 px-2 text-center text-xs font-bold transition cursor-pointer"
+          :class="
+            activeTab === 'movements'
+              ? 'bg-white text-primary shadow-xs dark:bg-slate-700 dark:text-white'
+              : 'text-ink-secondary hover:text-ink-primary dark:text-slate-300'
+          "
+          @click="activeTab = 'movements'"
+        >
+          <AppIcon name="history" class="h-3.5 w-3.5 shrink-0" />
+          <span class="truncate">Riwayat Pemotongan</span>
+        </button>
+      </div>
 
+      <!-- Action Row: Section Title & Add Ingredient Button -->
+      <div v-if="activeTab === 'ingredients'" class="flex items-center justify-between gap-2 pt-0.5">
+        <span class="text-xs font-bold text-ink-primary dark:text-white truncate">Daftar Bahan &amp; Resep HPP</span>
         <BaseButton
-          v-if="activeTab === 'ingredients'"
           size="sm"
           data-testid="btn-add-ingredient"
-          class="shrink-0 text-xs font-bold"
+          class="shrink-0 text-xs font-bold shadow-xs"
           @click="openCreate"
         >
-          <AppIcon name="package" class="h-3.5 w-3.5" />
+          <AppIcon name="package" class="h-3.5 w-3.5 mr-1" />
           <span>+ Tambah Bahan</span>
         </BaseButton>
       </div>

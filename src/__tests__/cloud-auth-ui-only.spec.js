@@ -230,6 +230,40 @@ describe('AUTH-M02: Cloud Authentication UI-Only Components', () => {
       // No session store changes
       expect(sessionStore.isLoggedIn).toBe(initialIsLoggedIn)
     })
+
+    it('pre-fills name and businessName from initial props and allows user to change or revert them', async () => {
+      const wrapper = mount(CloudRegisterForm, {
+        props: {
+          initialName: 'Budi Santoso',
+          initialBusinessName: 'Toko Berkah Jaya',
+        },
+      })
+
+      const nameInput = wrapper.find('#register-name')
+      const businessInput = wrapper.find('#register-business')
+
+      expect(nameInput.element.value).toBe('Budi Santoso')
+      expect(businessInput.element.value).toBe('Toko Berkah Jaya')
+
+      // Autofill badges exist
+      expect(wrapper.find('[data-testid="register-name-autofill-badge"]').exists()).toBe(true)
+      expect(wrapper.find('[data-testid="register-business-autofill-badge"]').exists()).toBe(true)
+
+      // Click "Ganti" on business name
+      await wrapper.find('[data-testid="register-business-change-btn"]').trigger('click')
+      expect(businessInput.element.value).toBe('')
+
+      // Revert button appears and clicking it restores the initial business name
+      const revertBusinessBtn = wrapper.find('[data-testid="register-business-revert-btn"]')
+      expect(revertBusinessBtn.exists()).toBe(true)
+      await revertBusinessBtn.trigger('click')
+      expect(businessInput.element.value).toBe('Toko Berkah Jaya')
+
+      // User can manually type another business name
+      await businessInput.setValue('Kedai Kopi Baru')
+      expect(businessInput.element.value).toBe('Kedai Kopi Baru')
+      expect(wrapper.find('[data-testid="register-business-autofill-badge"]').exists()).toBe(false)
+    })
   })
 
   describe('CloudAuthCard.vue', () => {

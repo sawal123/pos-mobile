@@ -33,8 +33,10 @@ function handleCompleteReady() {
   pendingAction.value = 'ready'
   emit('complete-ready')
   setTimeout(() => {
-    pendingAction.value = null
-  }, 500)
+    if (pendingAction.value === 'ready') {
+      pendingAction.value = null
+    }
+  }, 1000)
 }
 
 function handleNewTransaction() {
@@ -42,8 +44,10 @@ function handleNewTransaction() {
   pendingAction.value = 'process'
   emit('new-transaction')
   setTimeout(() => {
-    pendingAction.value = null
-  }, 500)
+    if (pendingAction.value === 'process') {
+      pendingAction.value = null
+    }
+  }, 1000)
 }
 
 function handleViewReceipt() {
@@ -51,8 +55,10 @@ function handleViewReceipt() {
   pendingAction.value = 'receipt'
   emit('view-receipt')
   setTimeout(() => {
-    pendingAction.value = null
-  }, 500)
+    if (pendingAction.value === 'receipt') {
+      pendingAction.value = null
+    }
+  }, 1000)
 }
 
 function handleViewTransactions() {
@@ -60,8 +66,10 @@ function handleViewTransactions() {
   pendingAction.value = 'transactions'
   emit('view-transactions')
   setTimeout(() => {
-    pendingAction.value = null
-  }, 500)
+    if (pendingAction.value === 'transactions') {
+      pendingAction.value = null
+    }
+  }, 1000)
 }
 
 const METHOD_LABELS = {
@@ -161,14 +169,14 @@ const happenedAt = computed(() => props.summary?.paidAt || props.summary?.create
           type="button"
           data-testid="success-complete-ready"
           :disabled="pendingAction === 'ready'"
-          class="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-2xs transition hover:bg-emerald-700 active:scale-98 cursor-pointer disabled:opacity-75"
+          class="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-2xs transition hover:bg-emerald-700 active:scale-98 cursor-pointer disabled:opacity-75 touch-manipulation select-none"
           @click="handleCompleteReady"
         >
           <svg v-if="pendingAction === 'ready'" class="h-4 w-4 shrink-0 animate-spin text-white" viewBox="0 0 24 24" fill="none">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" />
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
           </svg>
-          <svg v-else class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <svg v-else class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="20 6 9 17 4 12" />
           </svg>
           <span>{{ pendingAction === 'ready' ? 'Menandai Siap...' : 'Selesai & Tandai Siap' }}</span>
@@ -179,14 +187,14 @@ const happenedAt = computed(() => props.summary?.paidAt || props.summary?.create
           type="button"
           data-testid="success-new-transaction"
           :disabled="pendingAction === 'process'"
-          class="flex w-full items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-sm font-bold text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-98 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-white disabled:opacity-75"
+          class="flex w-full items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-white px-4 py-3 text-sm font-bold text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-98 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-white disabled:opacity-75 touch-manipulation select-none"
           @click="handleNewTransaction"
         >
           <svg v-if="pendingAction === 'process'" class="h-4 w-4 shrink-0 animate-spin text-amber-500" viewBox="0 0 24 24" fill="none">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" />
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
           </svg>
-          <svg v-else class="h-4 w-4 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg v-else class="h-4 w-4 shrink-0 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="10" />
             <polyline points="12 6 12 12 16 14" />
           </svg>

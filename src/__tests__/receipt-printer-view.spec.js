@@ -249,3 +249,17 @@ it('menampilkan notice Net Kasir Layanan Free jika pengguna masih paket free', a
     'Ini adalah Net Kasir Layanan Free',
   )
 })
+
+it('responsive layout: printer bar dan struk terpisah agar tidak menutupi struk di tablet dan mobile', async () => {
+  const { wrapper } = await mountReceiptView()
+  const printBar = wrapper.find('[data-testid="receipt-printer-bar"]')
+  expect(printBar.exists()).toBe(true)
+
+  // Bar should not have fixed inset overlay that covers the receipt
+  const parentContainer = printBar.element.parentElement
+  expect(parentContainer.className).not.toContain('fixed inset-x-0')
+  expect(parentContainer.className).toContain('md:sticky')
+
+  // Both receipt preview and printer bar exist independently in the responsive grid
+  expect(wrapper.find('[data-testid="receipt-paper"]').exists()).toBe(true)
+})

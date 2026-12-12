@@ -396,19 +396,19 @@ export async function bootstrapApp({
         console.error('Failed to repair legacy sale stock movements.', error)
       }
 
-      // Backfill any local transactions created while offline or in Free mode
+      // Backfill any local catalog & transactions created while offline or in Free mode
       if (syncFoundation?.queueService) {
         try {
-          const { backfillUnsyncedTransactions } = await import(
+          const { backfillUnsyncedOfflineData } = await import(
             './services/sync/syncBackfillService'
           )
-          await backfillUnsyncedTransactions({
+          await backfillUnsyncedOfflineData({
             pinia,
             queueService: syncFoundation.queueService,
             adapter: persistence.adapter,
           })
         } catch (error) {
-          console.warn('Failed to backfill unsynced transactions.', error)
+          console.warn('Failed to backfill unsynced offline data.', error)
         }
       }
 

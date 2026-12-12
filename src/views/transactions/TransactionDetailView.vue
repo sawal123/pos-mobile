@@ -101,6 +101,7 @@ const itemList = computed(() => {
       const price = Number(it.price ?? it.unitPrice) || 0
       const subtotal = it.subtotal != null ? Number(it.subtotal) : price * qty
       const unit = it.unit || it.pricingUnit || 'pcs'
+      const variantSummary = it.variant_summary || it.variantSummary || ''
       return {
         ...it,
         name,
@@ -108,6 +109,8 @@ const itemList = computed(() => {
         price,
         subtotal,
         unit,
+        variant_summary: variantSummary,
+        variantSummary,
       }
     })
   }
@@ -236,6 +239,8 @@ function openEditItemsModal() {
         : rawProdId
     const qty = Number(it.qty ?? it.quantity) || 1
     const price = Number(it.price ?? it.unitPrice) || 0
+    const variantSummary = it.variant_summary || it.variantSummary || ''
+    const variantsSnapshot = it.variants_snapshot || it.variantsSnapshot || it.selectedOptions || []
     return {
       ...it,
       id: it.id || cleanProdId,
@@ -245,6 +250,11 @@ function openEditItemsModal() {
       price,
       subtotal: it.subtotal != null ? Number(it.subtotal) : price * qty,
       unit: it.unit || it.pricingUnit || 'pcs',
+      variant_summary: variantSummary,
+      variantSummary,
+      variants_snapshot: variantsSnapshot,
+      variantsSnapshot,
+      selectedOptions: variantsSnapshot,
     }
   })
   productSearchQuery.value = ''
@@ -453,9 +463,9 @@ onMounted(() => {
   }
 })
 
-function handleUpdateOrderStatus(status) {
+async function handleUpdateOrderStatus(status) {
   if (!transaction.value) return
-  if (isUpdatingStatus.value === status) return
+  if (isUpdatingStatus.value || currentOrderStatus.value === status) return
 
   // Eager / optimistic update immediately on touch
   optimisticOrderStatus.value = status
@@ -464,16 +474,16 @@ function handleUpdateOrderStatus(status) {
   try {
     transactionStore.updateOrderStatus(transaction.value.id, status)
     showToast(`✓ Status pesanan diubah ke ${status}`)
-    setTimeout(() => {
-      void syncPushStore.pushIfOnline?.()
-    }, 50)
+    const pushPromise = syncPushStore.pushIfOnline?.()
+    await Promise.all([
+      new Promise((resolve) => setTimeout(resolve, 600)),
+      Promise.resolve(pushPromise).catch(() => null),
+    ])
   } catch (err) {
     console.error('Failed to update order status:', err)
   } finally {
-    setTimeout(() => {
-      isUpdatingStatus.value = null
-      optimisticOrderStatus.value = null
-    }, 300)
+    isUpdatingStatus.value = null
+    optimisticOrderStatus.value = null
   }
 }
 
@@ -711,6 +721,9 @@ async function copyInvoiceNumber() {
             >
               <div class="min-w-0 pr-3">
                 <p class="text-sm font-medium text-ink-primary truncate">{{ item.name }}</p>
+                <p v-if="item.variant_summary || item.variantSummary" class="text-xs text-primary font-medium dark:text-indigo-400">
+                  {{ item.variant_summary || item.variantSummary }}
+                </p>
                 <p class="text-xs text-ink-secondary mt-0.5">
                   {{ item.qty }} {{ item.unit && item.unit !== 'pcs' ? item.unit : '' }} ×
                   {{ formatCurrency(item.price) }}
@@ -858,17 +871,32 @@ async function copyInvoiceNumber() {
             </BaseBadge>
           </div>
           <div class="grid grid-cols-3 gap-2">
-            <BaseButton
+            <button
               v-for="status in ['Proses', 'Siap', 'Batal']"
               :key="status"
-              size="sm"
-              :variant="currentOrderStatus === status ? 'primary' : 'secondary'"
-              :loading="isUpdatingStatus === status"
-              :disabled="isUpdatingStatus !== null && isUpdatingStatus !== status"
-              class="w-full text-xs inline-flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
+              type="button"
+              :disabled="Boolean(isUpdatingStatus)"
+              :class="[
+                'w-full h-10 px-3 text-xs font-semibold rounded-2xl inline-flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer touch-manipulation select-none',
+                currentOrderStatus === status
+                  ? 'bg-primary text-white shadow-soft'
+                  : 'bg-card text-ink-primary ring-1 ring-zinc-200 hover:bg-zinc-50 dark:ring-slate-700/70 dark:hover:bg-slate-800/70',
+                isUpdatingStatus === status ? 'ring-2 ring-primary/40' : '',
+                isUpdatingStatus && isUpdatingStatus !== status ? 'opacity-40 cursor-not-allowed' : '',
+              ]"
               @click="handleUpdateOrderStatus(status)"
             >
-              <template v-if="isUpdatingStatus !== status">
+              <svg
+                v-if="isUpdatingStatus === status"
+                class="h-3.5 w-3.5 shrink-0 animate-spin"
+                :class="currentOrderStatus === status ? 'text-white' : 'text-primary'"
+                viewBox="0 0 24 24"
+                fill="none"
+              >
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" />
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+              </svg>
+              <template v-else>
                 <svg v-if="status === 'Proses'" class="h-3.5 w-3.5 shrink-0 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="12" cy="12" r="10" />
                   <polyline points="12 6 12 12 16 14" />
@@ -881,14 +909,14 @@ async function copyInvoiceNumber() {
                   <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
                 </svg>
               </template>
-              <span>{{ status }}</span>
-            </BaseButton>
+              <span>{{ isUpdatingStatus === status ? (status === 'Siap' ? 'Menandai Siap...' : `${status}...`) : status }}</span>
+            </button>
           </div>
         </div>
       </div>
 
       <!-- Action Buttons at bottom -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div :class="canEditItems ? 'grid grid-cols-1 sm:grid-cols-2 gap-2' : 'w-full'">
         <button
           v-if="canEditItems"
           type="button"
@@ -907,6 +935,7 @@ async function copyInvoiceNumber() {
           block
           variant="primary"
           class="gap-2 shadow-soft h-12"
+          :class="canEditItems ? '' : 'w-full'"
           @click="router.push(`/transactions/${transaction.id}/receipt`)"
         >
           <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -1044,6 +1073,9 @@ async function copyInvoiceNumber() {
             >
               <div class="min-w-0 flex-1">
                 <p class="text-sm font-semibold text-ink-primary truncate dark:text-white">{{ item.name }}</p>
+                <p v-if="item.variant_summary || item.variantSummary" class="text-xs text-primary font-medium dark:text-indigo-400">
+                  {{ item.variant_summary || item.variantSummary }}
+                </p>
                 <p class="text-xs text-ink-secondary">{{ formatCurrency(item.price) }} / {{ item.unit || 'pcs' }}</p>
                 <p class="text-xs font-bold text-primary dark:text-indigo-400 mt-0.5">
                   Subtotal: {{ formatCurrency(item.qty * item.price) }}

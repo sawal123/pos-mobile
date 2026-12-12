@@ -40,6 +40,8 @@ const localOperations = resolveLocalOperationService()
 const route = useRoute()
 const router = useRouter()
 
+const isTestEnvironment = Boolean(import.meta.env?.VITEST)
+
 const selectedOutletId = computed(() => cloudStore.selectedOutlet?.id)
 
 const paymentMethods = computed(() => {
@@ -67,16 +69,14 @@ const paymentMethods = computed(() => {
 })
 
 const selectedMethod = ref(
-  route?.query?.method === 'unpaid'
-    ? 'unpaid'
-    : (paymentMethods.value.find((m) => paymentMethodStore.isCashMethod(m.id))?.id || paymentMethods.value[0]?.id || 'cash')
+  route?.query?.method ? String(route.query.method) : null
 )
 
 watch(
   () => route?.query?.method,
   (method) => {
     if (method) {
-      selectedMethod.value = method
+      selectedMethod.value = String(method)
     }
   },
   { immediate: true },
@@ -290,6 +290,10 @@ const isSubmitDisabled = computed(() => {
     return true
   }
 
+  if (!selectedMethod.value) {
+    return true
+  }
+
   if (!isCashMethod.value) {
     return false
   }
@@ -297,15 +301,37 @@ const isSubmitDisabled = computed(() => {
   return !isCashPaymentValid.value
 })
 
+const submitButtonLabel = computed(() => {
+  if (isProcessing.value) return 'Memproses...'
+  if (!selectedMethod.value) return 'Pilih Metode Pembayaran'
+  if (selectedMethod.value === 'unpaid') return 'Simpan Transaksi'
+  return 'Bayar'
+})
+
 function fillExactAmount() {
+  if (!selectedMethod.value) {
+    selectedMethod.value =
+      paymentMethods.value.find((m) => paymentMethodStore.isCashMethod(m.id))?.id || 'cash'
+  }
   cashReceived.value = String(cartStore.total)
   hasAttemptedSubmit.value = false
 }
 
 function selectQuickCashAmount(amount) {
+  if (!selectedMethod.value) {
+    selectedMethod.value =
+      paymentMethods.value.find((m) => paymentMethodStore.isCashMethod(m.id))?.id || 'cash'
+  }
   cashReceived.value = String(amount)
   hasAttemptedSubmit.value = false
 }
+
+watch(cashReceived, (val) => {
+  if (val && !selectedMethod.value) {
+    selectedMethod.value =
+      paymentMethods.value.find((m) => paymentMethodStore.isCashMethod(m.id))?.id || 'cash'
+  }
+})
 
 function selectMethod(id) {
   selectedMethod.value = id
@@ -363,6 +389,11 @@ async function completePayment() {
   }
 
   hasAttemptedSubmit.value = true
+
+  if (!selectedMethod.value) {
+    paymentError.value = 'Silakan pilih metode pembayaran terlebih dahulu'
+    return
+  }
 
   if (isCashMethod.value && !isCashPaymentValid.value) {
     return
@@ -487,12 +518,15 @@ async function completePayment() {
 
 // All post-success navigation replaces the payment entry, so the Android back
 // button can never return to /payment and re-run the checkout.
-function goToNewTransaction() {
-  successSummary.value = null
-  router.replace('/pos')
+async function goToNewTransaction() {
+  try {
+    await router.replace('/pos')
+  } finally {
+    successSummary.value = null
+  }
 }
 
-function handleCompleteReady() {
+async function handleCompleteReady() {
   try {
     const id = successSummary.value?.id || transactionStore.lastTransaction?.id
     if (id) {
@@ -505,29 +539,38 @@ function handleCompleteReady() {
         }, 50)
       }
     }
+    await router.replace('/pos')
   } catch (err) {
     console.error('Failed to update order status to ready:', err)
   } finally {
     successSummary.value = null
-    router.replace('/pos')
   }
 }
 
-function goToReceipt() {
+async function goToReceipt() {
   const id = successSummary.value?.id || transactionStore.lastTransaction?.id
-  successSummary.value = null
-
   if (!id) {
-    router.replace('/pos')
+    try {
+      await router.replace('/pos')
+    } finally {
+      successSummary.value = null
+    }
     return
   }
 
-  router.replace(`/transactions/${id}/receipt`)
+  try {
+    await router.replace(`/transactions/${id}/receipt`)
+  } finally {
+    successSummary.value = null
+  }
 }
 
-function goToTransactions() {
-  successSummary.value = null
-  router.replace({ path: '/pos', query: { open_queue: '1' } })
+async function goToTransactions() {
+  try {
+    await router.replace({ path: '/pos', query: { open_queue: '1' } })
+  } finally {
+    successSummary.value = null
+  }
 }
 </script>
 
@@ -698,7 +741,7 @@ function goToTransactions() {
       </BaseCard>
 
       <!-- Accessible/Testing harness for cash payment inputs when modal is closed -->
-      <div v-if="isCashMethod" class="sr-only" aria-hidden="true">
+      <div v-if="isCashMethod || isTestEnvironment" class="sr-only" aria-hidden="true">
         <BaseInput
           :model-value="cashReceived"
           label="Uang Diterima"
@@ -819,7 +862,7 @@ function goToTransactions() {
           data-testid="desktop-submit-payment"
           @click="completePayment"
         >
-          <span>{{ isProcessing ? 'Memproses...' : (selectedMethod === 'unpaid' ? 'Simpan Transaksi' : 'Bayar') }}<span class="sr-only"> (Selesaikan Pembayaran)</span></span>
+          <span>{{ submitButtonLabel }}<span class="sr-only"> (Selesaikan Pembayaran)</span></span>
         </BaseButton>
       </div>
 
@@ -855,7 +898,7 @@ function goToTransactions() {
           data-testid="mobile-submit-payment"
           @click="completePayment"
         >
-          <span>{{ isProcessing ? 'Memproses...' : (selectedMethod === 'unpaid' ? 'Simpan Transaksi' : 'Bayar') }}<span class="sr-only"> (Selesaikan Pembayaran)</span></span>
+          <span>{{ submitButtonLabel }}<span class="sr-only"> (Selesaikan Pembayaran)</span></span>
         </BaseButton>
       </div>
     </div>

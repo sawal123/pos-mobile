@@ -541,6 +541,7 @@ async function performRollback({ adapter, scheduler, journal, hooks }) {
  * @param {string} options.targetWorkspaceId Destination workspace id.
  * @param {object|null} [options.targetMeta] Registry metadata for the target.
  * @param {boolean} [options.autoSyncRunning] Whether a foreground auto-sync pass is running.
+ * @param {boolean} [options.migrateFromSource] Whether to initialize new target with source workspace data.
  * @param {object|null} [options.hooks] Store-side steps (identity + Cloud context).
  * @returns {Promise<object>}
  */
@@ -550,6 +551,7 @@ export async function switchOperationalWorkspace({
   targetWorkspaceId,
   targetMeta = null,
   autoSyncRunning = false,
+  migrateFromSource = false,
   hooks = null,
 } = {}) {
   if (!supportsWorkspaceStorage(adapter) || !targetWorkspaceId) {
@@ -713,7 +715,23 @@ export async function switchOperationalWorkspace({
           'Data ruang kerja tujuan tidak ditemukan. Perpindahan dibatalkan dan data lama tidak diubah.',
       }
     }
-    targetSnapshot = buildEmptyWorkspaceSnapshot()
+    if (migrateFromSource && sourceSnapshot) {
+      targetSnapshot = {
+        ...cloneValue(sourceSnapshot),
+        business: {
+          ...cloneValue(sourceSnapshot.business),
+          name: targetMeta?.name || sourceSnapshot.business?.name || '',
+          type: targetMeta?.type || sourceSnapshot.business?.type || '',
+          outlet: targetMeta?.outletName || targetMeta?.outlet || sourceSnapshot.business?.outlet || 'Outlet Utama',
+          mode: 'cloud',
+        },
+        sync: {
+          ...buildEmptyWorkspaceSnapshot().sync,
+        },
+      }
+    } else {
+      targetSnapshot = buildEmptyWorkspaceSnapshot()
+    }
   } else if (!isValidWorkspaceSnapshot(rawTargetSnapshot)) {
     return {
       ok: false,
@@ -826,6 +844,17 @@ export async function switchOperationalWorkspace({
     // reconciled on the next start by `recoverPendingWorkspaceSwitch`.
   }
 
+  if (migrateFromSource) {
+    try {
+      const { backfillUnsyncedTransactions } = await import('@/services/sync/syncBackfillService')
+      const { createSyncQueueService } = await import('@/services/sync/syncQueueService')
+      const queueService = createSyncQueueService({ adapter, scheduler })
+      await backfillUnsyncedTransactions({ pinia: null, queueService, adapter })
+    } catch (err) {
+      console.warn('Backfill failed after switch migration:', err)
+    }
+  }
+
   return {
     ok: true,
     code: WORKSPACE_SWITCH_RESULT.OK,
@@ -915,4 +944,293 @@ export async function recoverPendingWorkspaceSwitch({ adapter, scheduler = null,
   }
 
   return { ok: true, code: WORKSPACE_RECOVERY_RESULT.ROLLED_BACK }
+}
+
+/**
+ * Merge products, categories, transactions, customers, and expenses from an
+ * inactive workspace snapshot (e.g. `local:default`) into the active workspace.
+ * Used when a user previously switched to Cloud and lost sight of their offline data.
+ */
+export async function mergeWorkspaceSnapshotIntoActive({
+  adapter,
+  scheduler = null,
+  sourceWorkspaceId = LOCAL_WORKSPACE_ID,
+} = {}) {
+  if (!adapter || typeof adapter.loadWorkspaceSnapshot !== 'function') {
+    return { ok: false, code: 'STORAGE_UNAVAILABLE', message: 'Penyimpanan tidak tersedia.' }
+  }
+  let sourceSnapshot = null
+  try {
+    sourceSnapshot = await adapter.loadWorkspaceSnapshot(sourceWorkspaceId)
+  } catch (err) {
+    // try fallback search
+  }
+
+  // Fallback 1: check other workspaces in registry if sourceSnapshot is missing
+  if (!sourceSnapshot || !isValidWorkspaceSnapshot(sourceSnapshot)) {
+    if (typeof adapter.loadWorkspaceRegistry === 'function') {
+      try {
+        const reg = await adapter.loadWorkspaceRegistry()
+        const active = reg?.activeWorkspaceId
+        for (const [wsId] of Object.entries(reg?.workspaces ?? {})) {
+          if (wsId === active) continue
+          try {
+            const candidate = await adapter.loadWorkspaceSnapshot(wsId)
+            if (candidate && ((candidate.products?.length ?? 0) > 0 || (candidate.transactions?.length ?? 0) > 0)) {
+              sourceSnapshot = candidate
+              break
+            }
+          } catch {
+            // continue
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  // Fallback 2: check safety backup mirror in localStorage
+  if (!sourceSnapshot || !isValidWorkspaceSnapshot(sourceSnapshot)) {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem('netkasir.local_safety_backup.v1')
+        if (raw) {
+          const parsed = JSON.parse(raw)
+          if ((parsed?.products?.length ?? 0) > 0 || (parsed?.transactions?.length ?? 0) > 0) {
+            sourceSnapshot = {
+              version: 1,
+              business: { name: 'Backup Lokal', mode: 'free' },
+              ...parsed,
+            }
+          }
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  if (sourceSnapshot && !sourceSnapshot.business) {
+    sourceSnapshot.business = { name: 'Backup Offline', mode: 'free' }
+  }
+
+  if (!sourceSnapshot || !isValidWorkspaceSnapshot(sourceSnapshot)) {
+    return {
+      ok: false,
+      code: 'SNAPSHOT_INVALID',
+      message: 'Tidak ditemukan data offline tersimpan untuk dipulihkan.',
+    }
+  }
+
+  // Load active data
+  const [activeProductsBundle, activeCustomers, activeExpenses, activeTransactions] = await Promise.all([
+    typeof adapter.loadProducts === 'function' ? adapter.loadProducts() : { products: [], categories: [], stockMovements: [] },
+    typeof adapter.loadCustomers === 'function' ? adapter.loadCustomers() : [],
+    typeof adapter.loadExpenses === 'function' ? adapter.loadExpenses() : [],
+    typeof adapter.loadTransactions === 'function' ? adapter.loadTransactions() : [],
+  ])
+
+  const existingProducts = activeProductsBundle?.products ?? []
+  const existingCategories = activeProductsBundle?.categories ?? []
+  const existingStockMovements = activeProductsBundle?.stockMovements ?? []
+  const existingCustomers = activeCustomers ?? []
+  const existingExpenses = activeExpenses ?? []
+  const existingTransactions = activeTransactions ?? []
+
+  // Merge products
+  const productKeys = new Set(existingProducts.map((p) => String(p.id).toLowerCase()))
+  const productBarcodes = new Set(
+    existingProducts
+      .filter((p) => p.barcode)
+      .map((p) => String(p.barcode).trim().toLowerCase()),
+  )
+  const productNames = new Set(
+    existingProducts.map(
+      (p) => `${String(p.name).trim().toLowerCase()}:::${String(p.category || '').trim().toLowerCase()}`,
+    ),
+  )
+  const mergedProducts = [...existingProducts]
+  let addedProductsCount = 0
+
+  for (const p of sourceSnapshot.products ?? []) {
+    if (!p) continue
+    const idKey = String(p.id).toLowerCase()
+    const barcodeKey = p.barcode ? String(p.barcode).trim().toLowerCase() : ''
+    const nameKey = `${String(p.name).trim().toLowerCase()}:::${String(p.category || '').trim().toLowerCase()}`
+
+    if (productKeys.has(idKey) || (barcodeKey && productBarcodes.has(barcodeKey)) || productNames.has(nameKey)) {
+      continue
+    }
+    mergedProducts.push(cloneValue(p))
+    productKeys.add(idKey)
+    if (barcodeKey) productBarcodes.add(barcodeKey)
+    productNames.add(nameKey)
+    addedProductsCount++
+  }
+
+  // Merge categories
+  const categorySet = new Set(existingCategories.map((c) => String(c).trim().toLowerCase()))
+  const mergedCategories = [...existingCategories]
+  for (const c of sourceSnapshot.categories ?? []) {
+    if (!c || typeof c !== 'string') continue
+    const norm = c.trim().toLowerCase()
+    if (!categorySet.has(norm)) {
+      mergedCategories.push(c.trim())
+      categorySet.add(norm)
+    }
+  }
+
+  // Merge stock movements
+  const movementIds = new Set(existingStockMovements.map((m) => String(m.id).toLowerCase()))
+  const mergedStockMovements = [...existingStockMovements]
+  for (const m of sourceSnapshot.stockMovements ?? []) {
+    if (!m) continue
+    const idKey = String(m.id).toLowerCase()
+    if (!movementIds.has(idKey)) {
+      mergedStockMovements.push(cloneValue(m))
+      movementIds.add(idKey)
+    }
+  }
+
+  // Merge transactions
+  const txIds = new Set(existingTransactions.map((t) => String(t.id).toLowerCase()))
+  const mergedTransactions = [...existingTransactions]
+  let addedTransactionsCount = 0
+  for (const t of sourceSnapshot.transactions ?? []) {
+    if (!t) continue
+    const idKey = String(t.id).toLowerCase()
+    if (!txIds.has(idKey)) {
+      mergedTransactions.push(cloneValue(t))
+      txIds.add(idKey)
+      addedTransactionsCount++
+    }
+  }
+
+  // Merge customers
+  const custIds = new Set(existingCustomers.map((c) => String(c.id).toLowerCase()))
+  const custPhones = new Set(existingCustomers.filter((c) => c.phone).map((c) => String(c.phone).trim()))
+  const mergedCustomers = [...existingCustomers]
+  for (const c of sourceSnapshot.customers ?? []) {
+    if (!c) continue
+    const idKey = String(c.id).toLowerCase()
+    const phoneKey = c.phone ? String(c.phone).trim() : ''
+    if (custIds.has(idKey) || (phoneKey && custPhones.has(phoneKey))) {
+      continue
+    }
+    mergedCustomers.push(cloneValue(c))
+    custIds.add(idKey)
+    if (phoneKey) custPhones.add(phoneKey)
+  }
+
+  // Merge expenses
+  const expIds = new Set(existingExpenses.map((e) => String(e.id).toLowerCase()))
+  const mergedExpenses = [...existingExpenses]
+  for (const e of sourceSnapshot.expenses ?? []) {
+    if (!e) continue
+    const idKey = String(e.id).toLowerCase()
+    if (!expIds.has(idKey)) {
+      mergedExpenses.push(cloneValue(e))
+      expIds.add(idKey)
+    }
+  }
+
+  // Save merged data
+  if (typeof adapter.saveProducts === 'function') {
+    await adapter.saveProducts(mergedProducts, mergedCategories, mergedStockMovements)
+  }
+  if (typeof adapter.saveTransactions === 'function') {
+    await adapter.saveTransactions(mergedTransactions)
+  }
+  if (typeof adapter.saveCustomers === 'function') {
+    await adapter.saveCustomers(mergedCustomers)
+  }
+  if (typeof adapter.saveExpenses === 'function') {
+    await adapter.saveExpenses(mergedExpenses)
+  }
+
+  if (scheduler && typeof scheduler.flush === 'function') {
+    try {
+      await scheduler.flush()
+    } catch {
+      // ignore
+    }
+  }
+  if (scheduler && typeof scheduler.rehydrate === 'function') {
+    try {
+      await scheduler.rehydrate()
+    } catch {
+      // ignore
+    }
+  }
+
+  // Backfill transactions & catalog into sync_queue
+  try {
+    const { backfillUnsyncedOfflineData } = await import('@/services/sync/syncBackfillService')
+    const { createSyncQueueService } = await import('@/services/sync/syncQueueService')
+    const queueService = createSyncQueueService({ adapter, scheduler })
+    await backfillUnsyncedOfflineData({ pinia: null, queueService, adapter })
+  } catch (err) {
+    console.warn('Backfill failed after merge:', err)
+  }
+
+  // Auto-stage sync bootstrap state if push binding is not established yet,
+  // allowing the newly restored offline data to push directly to Cloud.
+  if (typeof adapter.saveSyncBootstrapState === 'function') {
+    try {
+      const existingPushBinding = typeof adapter.loadSyncPushBinding === 'function'
+        ? await adapter.loadSyncPushBinding()
+        : null
+      if (!existingPushBinding) {
+        let cloudCtx = null
+        if (typeof adapter.loadCloudContext === 'function') {
+          cloudCtx = await adapter.loadCloudContext()
+        }
+        const bizId = cloudCtx?.businessId ?? cloudCtx?.selectedBusiness?.id
+        const outId = cloudCtx?.outletId ?? cloudCtx?.selectedOutlet?.id
+        let devId = cloudCtx?.deviceIdentifier
+        if ((!devId || devId === 'undefined' || devId === 'null') && typeof adapter.loadDeviceIdentifier === 'function') {
+          try {
+            devId = await adapter.loadDeviceIdentifier()
+          } catch {
+            // ignore
+          }
+        }
+        const regDevId = cloudCtx?.registeredDeviceId
+        if (bizId && devId && devId !== 'undefined' && devId !== 'null') {
+          await adapter.saveSyncBootstrapState({
+            version: 1,
+            businessId: Number(bizId),
+            outletId: Number(outId || 1),
+            deviceIdentifier: String(devId).trim(),
+            registeredDeviceId: regDevId ? Number(regDevId) : null,
+            status: 'staged',
+            stagedAt: new Date().toISOString(),
+            source: 'workspace_restore_offline',
+            counts: {
+              categories: 0,
+              products: mergedProducts.length,
+              customers: 0,
+              expenses: 0,
+              transactions: mergedTransactions.length,
+            },
+          })
+        }
+      }
+    } catch (bootstrapErr) {
+      console.warn('Failed to auto-stage bootstrap after merge:', bootstrapErr)
+    }
+  }
+
+  return {
+    ok: true,
+    addedProductsCount,
+    addedTransactionsCount,
+    totalProducts: mergedProducts.length,
+    totalTransactions: mergedTransactions.length,
+    merged: {
+      products: addedProductsCount,
+      transactions: addedTransactionsCount,
+    },
+  }
 }

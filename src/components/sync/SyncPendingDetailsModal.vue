@@ -234,14 +234,15 @@ async function handleRequeueInModal() {
 <template>
   <div
     v-if="modelValue"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs transition-opacity"
+    class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-3 sm:p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] backdrop-blur-xs transition-opacity"
     data-testid="sync-pending-details-modal"
+    @click.self="closeModal"
   >
     <div
-      class="flex max-h-[90vh] w-full max-w-xl flex-col rounded-3xl border border-zinc-200/90 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#161B2A]"
+      class="relative my-auto flex max-h-[calc(100dvh-2.5rem)] sm:max-h-[82vh] w-full max-w-xl flex-col rounded-3xl border border-zinc-200/90 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#161B2A] overflow-hidden"
     >
       <!-- Modal Header -->
-      <div class="flex items-center justify-between border-b border-zinc-100 p-4.5 dark:border-slate-800/80">
+      <div class="shrink-0 flex items-center justify-between border-b border-zinc-100 p-4 sm:p-4.5 dark:border-slate-800/80 bg-white dark:bg-[#161B2A]">
         <div class="flex items-center gap-2.5">
           <div class="flex h-10 w-10 items-center justify-center rounded-2xl bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-300">
             <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -270,7 +271,7 @@ async function handleRequeueInModal() {
       </div>
 
       <!-- Modal Body -->
-      <div class="flex-1 overflow-y-auto p-4 space-y-3 no-scrollbar">
+      <div class="min-h-0 flex-1 overflow-y-auto p-4 space-y-3 overscroll-contain">
         <!-- Recovery / Inflight Alert Banner -->
         <div
           v-if="syncStatusStore.hasInflight || syncStatusStore.reconciliationRequired"
@@ -343,7 +344,7 @@ async function handleRequeueInModal() {
             <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
             </svg>
-            <span>Masukkan Ulang Transaksi Offline ke Antrean</span>
+            <span>Antrekan Ulang Transaksi</span>
           </button>
         </div>
 
@@ -430,7 +431,7 @@ async function handleRequeueInModal() {
       </div>
 
       <!-- Modal Footer -->
-      <div class="flex items-center justify-between gap-3 border-t border-zinc-100 p-4 dark:border-slate-800/80">
+      <div class="shrink-0 flex items-center justify-between gap-3 border-t border-zinc-100 p-4 dark:border-slate-800/80 bg-white dark:bg-[#161B2A]">
         <div class="flex items-center gap-2">
           <button
             type="button"

@@ -91,6 +91,7 @@ export const SERVER_ENTITY = Object.freeze({
   STOCK_MOVEMENTS: 'stock_movements',
   EXPENSES: 'expenses',
   DELETIONS: 'deletions',
+  VARIANT_GROUPS: 'variant_groups',
 })
 
 /**
@@ -110,6 +111,8 @@ export const CASHIER_DENIED_ENTITIES = Object.freeze([
   'categories',
   'products',
   'expenses',
+  'promos',
+  'variant_groups',
   'deletions',
 ])
 
@@ -122,6 +125,7 @@ const LOCAL_TO_SERVER_ENTITY = Object.freeze({
   [SYNC_ENTITY_TYPES.SHIFT]: SERVER_ENTITY.SHIFTS,
   [SYNC_ENTITY_TYPES.CASH_ENTRY]: SERVER_ENTITY.CASH_LEDGER,
   [SYNC_ENTITY_TYPES.STOCK_MOVEMENT]: SERVER_ENTITY.STOCK_MOVEMENTS,
+  [SYNC_ENTITY_TYPES.VARIANT_GROUP]: SERVER_ENTITY.VARIANT_GROUPS,
 })
 
 /** Entities a cashier can never send, by local outbox entity type. */
@@ -130,6 +134,8 @@ const CASHIER_DENIED_LOCAL_ENTITIES = Object.freeze([
   SYNC_ENTITY_TYPES.CATEGORY,
   SYNC_ENTITY_TYPES.PRODUCT,
   SYNC_ENTITY_TYPES.EXPENSE,
+  SYNC_ENTITY_TYPES.PROMO,
+  SYNC_ENTITY_TYPES.VARIANT_GROUP,
 ])
 
 /** Case-insensitive cash payment method markers accepted by the backend. */

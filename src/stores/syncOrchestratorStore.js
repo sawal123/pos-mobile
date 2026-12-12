@@ -60,18 +60,54 @@ export const useSyncOrchestratorStore = defineStore('syncOrchestrator', () => {
 
     try {
       const cloudStore = useCloudSessionStore()
+
+      if (
+        options.context == null &&
+        cloudStore.isAuthenticated &&
+        cloudStore.registeredDeviceId == null &&
+        typeof cloudStore.ensureDeviceBinding === 'function'
+      ) {
+        try {
+          await cloudStore.ensureDeviceBinding()
+        } catch {
+          // Non-blocking
+        }
+      }
+
+      if (cloudStore.adapter && typeof cloudStore.adapter.loadSyncPullBinding === 'function') {
+        try {
+          const pb = await cloudStore.adapter.loadSyncPullBinding()
+          if (pb?.deviceIdentifier && pb.deviceIdentifier.trim()) {
+            cloudStore.deviceIdentifier = pb.deviceIdentifier.trim()
+          }
+        } catch {
+          // Non-blocking
+        }
+      }
+
+      if (!cloudStore.deviceIdentifier && typeof cloudStore.ensureDeviceIdentifier === 'function') {
+        try {
+          await cloudStore.ensureDeviceIdentifier()
+        } catch {
+          // Non-blocking
+        }
+      }
+
       const context = options.context ?? {
         user: cloudStore.user ? { ...cloudStore.user } : null,
         selectedBusiness: cloudStore.selectedBusiness
-          ? { ...cloudStore.selectedBusiness }
+          ? { ...cloudStore.selectedBusiness, id: Number(cloudStore.selectedBusiness.id) }
           : null,
         selectedOutlet: cloudStore.selectedOutlet
-          ? { ...cloudStore.selectedOutlet }
+          ? { ...cloudStore.selectedOutlet, id: Number(cloudStore.selectedOutlet.id) }
           : null,
         cloudAccess: cloudStore.isOperationalCloudAccess === true,
         deviceIdentifier: cloudStore.deviceIdentifier,
         registeredDeviceId: cloudStore.registeredDeviceId,
         ...(cloudStore.role != null ? { role: cloudStore.role } : {}),
+        ...(cloudStore.requireDeviceRegistration === true
+          ? { requireDeviceRegistration: true }
+          : {}),
         ...(cloudStore.syncCapabilities != null
           ? { syncCapabilities: cloudStore.syncCapabilities }
           : {}),

@@ -139,15 +139,21 @@ export const useSyncPullStore = defineStore('syncPull', () => {
 
     // Auto-detect initialCloudRead if not explicitly specified:
     // If device has no push binding and no completed pull binding, it's an initial cloud read.
+    // However, if the device has un-synced transactions, do not auto-force initialCloudRead
+    // so local data is never accidentally wiped.
     let isInitialCloudRead = options.initialCloudRead
     if (isInitialCloudRead === undefined && _adapter) {
       try {
-        const [pushB, pullB] = await Promise.all([
+        const [pushB, pullB, txs] = await Promise.all([
           typeof _adapter.loadSyncPushBinding === 'function' ? _adapter.loadSyncPushBinding() : null,
           typeof _adapter.loadSyncPullBinding === 'function' ? _adapter.loadSyncPullBinding() : null,
+          typeof _adapter.loadTransactions === 'function' ? _adapter.loadTransactions() : null,
         ])
-        if (!pushB && (!pullB || pullB.status === 'initializing')) {
+        const hasLocalTxs = Array.isArray(txs) && txs.length > 0
+        if (!hasLocalTxs && !pushB && (!pullB || pullB.status === 'initializing')) {
           isInitialCloudRead = true
+        } else {
+          isInitialCloudRead = false
         }
       } catch {
         // fallback to provided options

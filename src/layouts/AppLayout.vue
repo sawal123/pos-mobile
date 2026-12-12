@@ -187,6 +187,34 @@ watch(
   },
 )
 
+// Reconnect Auto-Push: ketika perangkat online kembali, dorong otomatis semua transaksi tertunda
+// Khusus untuk akun Paket Cloud (kasir tidak perlu menekan tombol apapun; tidak berlaku untuk mode Free)
+const layoutSyncStatusStore = getStoreSafe(useSyncStatusStore)
+const layoutSyncPushStore = getStoreSafe(useSyncPushStore)
+const layoutCloudStore = getStoreSafe(useCloudSessionStore)
+
+if (layoutSyncStatusStore) {
+  watch(
+    () => layoutSyncStatusStore.online,
+    (isOnline, wasOnline) => {
+      if (isOnline && wasOnline === false) {
+        const isCloudAccount =
+          layoutCloudStore?.isLinked &&
+          (layoutCloudStore?.hasCloudAccess || layoutCloudStore?.isOperationalCloudAccess)
+        if (isCloudAccount && layoutSyncPushStore) {
+          void layoutSyncPushStore.refreshPendingCount().then(() => {
+            if ((layoutSyncPushStore.pendingCount || 0) > 0) {
+              void layoutSyncPushStore.pushNow().then(() => {
+                void layoutSyncStatusStore.refresh?.()
+              }).catch(() => {})
+            }
+          }).catch(() => {})
+        }
+      }
+    }
+  )
+}
+
 function handleKeydown(e) {
   if (e.key === 'Escape' && isSidebarDrawerOpen.value) {
     isSidebarDrawerOpen.value = false
@@ -213,7 +241,7 @@ onUnmounted(() => {
 
 <template>
   <div
-    class="min-h-screen bg-surface text-ink-primary overflow-x-clip md:h-screen md:overflow-hidden print:min-h-0 print:h-auto print:overflow-visible print:bg-white"
+    class="min-h-screen bg-surface text-ink-primary md:h-screen md:overflow-hidden print:min-h-0 print:h-auto print:overflow-visible print:bg-white"
   >
     <!-- Overlay Drawer for Sidebar (used when on /pos or /payment or triggered via hamburger) -->
     <div v-if="isSidebarDrawerOpen" class="fixed inset-0 z-50 flex print:hidden">

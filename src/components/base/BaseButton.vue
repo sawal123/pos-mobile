@@ -32,15 +32,17 @@ const variantClasses = {
   primary: 'bg-primary text-white hover:bg-primary-light',
   secondary:
     'bg-card text-ink-primary ring-1 ring-zinc-200 hover:bg-zinc-50 dark:ring-slate-700/70 dark:hover:bg-slate-800/70',
+  outline:
+    'bg-transparent border border-zinc-300 text-ink-primary hover:bg-zinc-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800/60',
   accent: 'bg-accent text-white hover:brightness-110',
   ghost: 'bg-transparent text-ink-secondary hover:bg-zinc-100 dark:hover:bg-slate-800/60',
   danger: 'bg-danger text-white hover:brightness-110',
 }
 
 const sizeClasses = {
-  sm: 'h-9 px-3 text-sm',
-  md: 'h-11 px-4 text-sm',
-  lg: 'h-12 px-5 text-base',
+  sm: 'min-h-9 py-1.5 px-3 text-xs sm:text-sm',
+  md: 'min-h-11 py-2 px-4 text-sm',
+  lg: 'min-h-12 py-2.5 px-5 text-base',
 }
 
 const buttonClass = computed(() => [
