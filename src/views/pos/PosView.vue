@@ -296,9 +296,37 @@ function handleCancelEditOrder() {
   cartStore.cancelEditingOrder()
 }
 
+const editingCustomerLabel = computed(() => {
+  const name = cartStore.selectedCustomer?.name || cartStore.customerName || ''
+  const phone = cartStore.selectedCustomer?.phone || cartStore.customerPhone || ''
+  if (name && phone && name !== phone) return `${name} • ${phone}`
+  return name || phone
+})
+
 async function handleSaveOrderAddition() {
   const transactionId = cartStore.editingTransactionId
   if (!transactionId) return
+
+  const resolvedName =
+    cartStore.selectedCustomer?.name ||
+    cartStore.customerName ||
+    cartStore.customerPhone ||
+    ''
+  const resolvedSnapshot = cartStore.selectedCustomer
+    ? {
+        id: cartStore.selectedCustomer.id,
+        name: cartStore.selectedCustomer.name,
+        phone: cartStore.selectedCustomer.phone || '',
+        email: cartStore.selectedCustomer.email || '',
+      }
+    : resolvedName || cartStore.customerPhone
+      ? {
+          id: null,
+          name: resolvedName,
+          phone: cartStore.customerPhone || '',
+          email: '',
+        }
+      : undefined
 
   const result = transactionStore.updateTransactionItems({
     transactionId,
@@ -309,7 +337,8 @@ async function handleSaveOrderAddition() {
     tax: cartStore.tax,
     total: cartStore.total,
     tableNumber: cartStore.tableNumber,
-    customerName: cartStore.customerName,
+    customerName: resolvedName,
+    customerSnapshot: resolvedSnapshot,
   })
 
   if (result.success) {
@@ -446,10 +475,10 @@ async function handleCheckout(options = {}) {
               Meja {{ cartStore.tableNumber }}
             </span>
             <span
-              v-if="cartStore.customerName"
+              v-if="editingCustomerLabel"
               class="text-xs text-sky-900 dark:text-sky-200 font-medium"
             >
-              ({{ cartStore.customerName }})
+              ({{ editingCustomerLabel }})
             </span>
           </div>
           <p class="text-xs text-sky-700 dark:text-sky-300 mt-0.5">

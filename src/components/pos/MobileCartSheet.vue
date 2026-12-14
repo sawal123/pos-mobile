@@ -6,10 +6,12 @@ import BaseSheet from '@/components/base/BaseSheet.vue'
 import CartItem from '@/components/pos/CartItem.vue'
 import CartCustomerInput from '@/components/pos/CartCustomerInput.vue'
 import { useCartStore } from '@/stores/cartStore'
+import { useCustomerStore } from '@/stores/customerStore'
 import { useTaxStore } from '@/stores/taxStore'
 import { useBusinessStore } from '@/stores/businessStore'
 import { useTableStore } from '@/stores/tableStore'
 import { useTransactionStore } from '@/stores/transactionStore'
+import { resolveTransactionCustomer } from '@/utils/customerDisplay'
 import { formatCurrency } from '@/utils/formatters'
 
 const props = defineProps({
@@ -22,10 +24,23 @@ const props = defineProps({
 const emit = defineEmits(['close', 'checkout', 'pay-later', 'select-promo'])
 
 const cartStore = useCartStore()
+const customerStore = useCustomerStore()
 const taxStore = useTaxStore()
 const businessStore = useBusinessStore()
 const tableStore = useTableStore()
 const transactionStore = useTransactionStore()
+
+const editingCustomerLabel = computed(() => {
+  const name = cartStore.selectedCustomer?.name || cartStore.customerName || ''
+  const phone = cartStore.selectedCustomer?.phone || cartStore.customerPhone || ''
+  if (name && phone && name !== phone) return `${name} • ${phone}`
+  return name || phone
+})
+
+function formatOrderOptionCustomer(order) {
+  const { name, displayPhone } = resolveTransactionCustomer(order, customerStore, 'Walk-in')
+  return displayPhone ? `${name} (${displayPhone})` : name
+}
 
 const isTableManagementEnabled = computed(() => {
   return (
@@ -107,8 +122,8 @@ function payLater() {
             <span>Menambah: {{ cartStore.editingTransactionInvoice }}</span>
           </div>
           <p class="text-[11px] text-sky-700 dark:text-sky-400 mt-0.5 truncate">
-            {{ cartStore.customerName ? `Tamu: ${cartStore.customerName}` : '' }}
-            {{ cartStore.customerName && cartStore.tableNumber ? ' • ' : '' }}
+            {{ editingCustomerLabel ? `Tamu: ${editingCustomerLabel}` : '' }}
+            {{ editingCustomerLabel && cartStore.tableNumber ? ' • ' : '' }}
             {{ cartStore.tableNumber ? `Meja ${cartStore.tableNumber}` : '' }}
           </p>
         </div>
@@ -146,7 +161,7 @@ function payLater() {
             :key="order.id"
             :value="order.id"
           >
-            {{ order.invoiceNumber || order.id }} - {{ order.customer || 'Walk-in' }} {{ order.tableNumber ? `(Meja ${order.tableNumber})` : '' }}
+            {{ order.invoiceNumber || order.id }} - {{ formatOrderOptionCustomer(order) }} {{ order.tableNumber ? `(Meja ${order.tableNumber})` : '' }}
           </option>
         </select>
       </div>

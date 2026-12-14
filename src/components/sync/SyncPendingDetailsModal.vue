@@ -142,10 +142,11 @@ async function handleSyncNow() {
       // Non-blocking fallback
     }
 
+    let reconErrorDetail = ''
     if (syncStatusStore.reconciliationRequired || syncStatusStore.hasInflight) {
       try {
         const reconRes = await syncReconciliationStore.reconcile()
-        if (reconRes?.outcome === 'COMMITTED') {
+        if (reconRes?.code === 'SYNC_RECONCILIATION_COMMITTED' || reconRes?.outcome === 'COMMITTED') {
           feedbackMessage.value = {
             type: 'success',
             text: 'Pemulihan berhasil! Transaksi tertunda telah terkonfirmasi tersimpan di server Cloud.',
@@ -154,8 +155,15 @@ async function handleSyncNow() {
           await loadPendingItems()
           return
         }
+        if (reconRes && reconRes.ok === false) {
+          const reconCode = reconRes.code || reconRes.error?.code || 'RECON_FAILED'
+          const reconStatus = reconRes.error?.status ? ` HTTP ${reconRes.error.status}` : ''
+          const reconReason = reconRes.error?.reason || reconRes.contextGuardCode || ''
+          reconErrorDetail = `[${reconCode}${reconStatus}${reconReason ? `: ${reconReason}` : ''}] ${reconRes.message || ''}`.trim()
+        }
       } catch (reconErr) {
         console.warn('Reconcile pre-check warning:', reconErr)
+        reconErrorDetail = reconErr instanceof Error ? reconErr.message : String(reconErr)
       }
     }
 
@@ -166,9 +174,27 @@ async function handleSyncNow() {
         text: 'Sinkronisasi berhasil! Data lokal telah terkirim ke server Cloud.',
       }
     } else {
+      const code = res?.code || res?.error?.code || 'SYNC_FAILED'
+      const httpStatus = res?.error?.status ? ` (HTTP ${res.error.status})` : ''
+      const baseMsg = res?.message || res?.error?.message || 'Sinkronisasi belum berhasil. Periksa koneksi internet Anda.'
+      const detailParts = [`[${code}]${httpStatus} ${baseMsg}`]
+      if (reconErrorDetail && !baseMsg.includes(reconErrorDetail)) {
+        detailParts.push(`Detail Rekonsiliasi: ${reconErrorDetail}`)
+      }
+      if (Array.isArray(res?.violations) && res.violations.length > 0) {
+        const vSummary = res.violations
+          .slice(0, 3)
+          .map((v) => `${v?.entity || 'sync'}: ${v?.reason || v?.operation || 'ditolak'}`)
+          .join(', ')
+        detailParts.push(`Penolakan Server: ${vSummary}`)
+      }
+      if (Array.isArray(res?.blocked) && res.blocked.length > 0) {
+        const firstBlocked = res.blocked[0]
+        detailParts.push(`Item terblokir: ${firstBlocked?.reason || firstBlocked?.code || JSON.stringify(firstBlocked)}`)
+      }
       feedbackMessage.value = {
         type: 'error',
-        text: res?.message || res?.error?.message || 'Sinkronisasi belum berhasil. Periksa koneksi internet Anda.',
+        text: detailParts.join(' — '),
       }
     }
     await syncStatusStore.refresh()
@@ -232,12 +258,13 @@ async function handleRequeueInModal() {
 </script>
 
 <template>
-  <div
-    v-if="modelValue"
-    class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-3 sm:p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] backdrop-blur-xs transition-opacity"
-    data-testid="sync-pending-details-modal"
-    @click.self="closeModal"
-  >
+  <Teleport to="body">
+    <div
+      v-if="modelValue"
+      class="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-black/60 p-3 sm:p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] backdrop-blur-xs transition-opacity"
+      data-testid="sync-pending-details-modal"
+      @click.self="closeModal"
+    >
     <div
       class="relative my-auto flex max-h-[calc(100dvh-2.5rem)] sm:max-h-[82vh] w-full max-w-xl flex-col rounded-3xl border border-zinc-200/90 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#161B2A] overflow-hidden"
     >
@@ -295,21 +322,6 @@ async function handleRequeueInModal() {
           <p class="font-medium">
             💡 Semua transaksi dan perubahan data tersimpan aman secara offline di SQLite HP/Tablet ini. Data otomatis terkirim saat tersambung internet.
           </p>
-        </div>
-
-        <!-- Feedback Alert -->
-        <div
-          v-if="feedbackMessage"
-          class="rounded-2xl p-3 text-xs font-semibold"
-          :class="
-            feedbackMessage.type === 'success'
-              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300'
-              : feedbackMessage.type === 'info'
-                ? 'bg-sky-50 text-sky-800 border border-sky-200 dark:bg-sky-950/50 dark:text-sky-300'
-                : 'bg-rose-50 text-rose-800 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300'
-          "
-        >
-          {{ feedbackMessage.text }}
         </div>
 
         <!-- Loading State -->
@@ -430,6 +442,22 @@ async function handleRequeueInModal() {
         </div>
       </div>
 
+      <!-- Pinned Feedback Alert (always visible above footer) -->
+      <div
+        v-if="feedbackMessage"
+        data-testid="sync-pending-feedback"
+        class="shrink-0 mx-4 mb-2 rounded-2xl p-3 text-xs font-semibold break-words"
+        :class="
+          feedbackMessage.type === 'success'
+            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300'
+            : feedbackMessage.type === 'info'
+              ? 'bg-sky-50 text-sky-800 border border-sky-200 dark:bg-sky-950/50 dark:text-sky-300'
+              : 'bg-rose-50 text-rose-800 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300'
+        "
+      >
+        {{ feedbackMessage.text }}
+      </div>
+
       <!-- Modal Footer -->
       <div class="shrink-0 flex items-center justify-between gap-3 border-t border-zinc-100 p-4 dark:border-slate-800/80 bg-white dark:bg-[#161B2A]">
         <div class="flex items-center gap-2">
@@ -481,5 +509,6 @@ async function handleRequeueInModal() {
         </button>
       </div>
     </div>
-  </div>
+    </div>
+  </Teleport>
 </template>

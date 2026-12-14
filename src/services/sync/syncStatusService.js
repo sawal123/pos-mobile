@@ -165,6 +165,7 @@ export function deriveSyncUiStatus({
   hasInflight = false,
   readError = false,
   acceptance = null,
+  rejectionCode = null,
   reconciliationRequired = false,
   reconciliationOutcome = null,
 } = {}) {
@@ -242,7 +243,7 @@ export function deriveSyncUiStatus({
       }
     }
 
-    if (acceptance === 'rejected' || rawInflight?.rejectionCode) {
+    if (acceptance === 'rejected' || Boolean(rejectionCode)) {
       return {
         status: SYNC_UI_RESTRICTED,
         label: 'Tidak diizinkan',

@@ -44,7 +44,11 @@ const minQty = computed(() => {
 
 const lineSubtotal = computed(() => (Number(props.item.price) || 0) * (Number(props.item.qty) || 0))
 
-const unitLabel = computed(() => props.item.pricingUnit || props.item.unit || 'pcs')
+const unitLabel = computed(() =>
+  props.item.kind === 'service'
+    ? props.item.pricingUnit || props.item.unit || 'pcs'
+    : props.item.unit || props.item.pricingUnit || 'pcs',
+)
 
 // The minus button is disabled at the minimum: reaching the minimum must never
 // silently remove the line — that is what the explicit "Hapus" button is for.

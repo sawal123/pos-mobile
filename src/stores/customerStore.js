@@ -84,12 +84,19 @@ export const useCustomerStore = defineStore('customer', {
         Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.floor(parsedLimit) : 5
       const max = Math.min(5, requested)
 
+      const normalizedQuery = normalizeCustomerPhone(query)
+
       return this.customers
         .filter((customer) => {
           const name = normalizeText(customer.name).toLowerCase()
           const phone = normalizeText(customer.phone).toLowerCase()
+          const normalizedPhone = normalizedQuery ? normalizeCustomerPhone(customer.phone) : ''
 
-          return name.includes(term) || phone.includes(term)
+          return (
+            name.includes(term) ||
+            phone.includes(term) ||
+            (Boolean(normalizedQuery) && Boolean(normalizedPhone) && normalizedPhone.includes(normalizedQuery))
+          )
         })
         .slice(0, max)
     },

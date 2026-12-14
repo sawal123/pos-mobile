@@ -10,6 +10,50 @@ function isCashierRole() {
   }
 }
 
+const DATE_ONLY_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/
+const MIDNIGHT_TIME_REGEX = /(?:T|\s)00:00:00(?:\.0+)?(?:Z|[+-]\d{2}:?\d{2})?$/
+
+function parsePromoStartDate(raw) {
+  if (!raw) return null
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim()
+    const match = DATE_ONLY_REGEX.exec(trimmed)
+    if (match) {
+      return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 0, 0, 0, 0)
+    }
+  }
+  const parsed = new Date(raw)
+  return Number.isNaN(parsed.getTime()) ? null : parsed
+}
+
+function parsePromoEndDate(raw) {
+  if (!raw) return null
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim()
+    const match = DATE_ONLY_REGEX.exec(trimmed)
+    if (match) {
+      return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 23, 59, 59, 999)
+    }
+    const parsed = new Date(trimmed)
+    if (Number.isNaN(parsed.getTime())) return null
+    if (MIDNIGHT_TIME_REGEX.test(trimmed)) {
+      return new Date(parsed.getTime() + 86_399_999)
+    }
+    return parsed
+  }
+  const parsed = new Date(raw)
+  if (Number.isNaN(parsed.getTime())) return null
+  if (
+    parsed.getHours() === 0 &&
+    parsed.getMinutes() === 0 &&
+    parsed.getSeconds() === 0 &&
+    parsed.getMilliseconds() === 0
+  ) {
+    return new Date(parsed.getTime() + 86_399_999)
+  }
+  return parsed
+}
+
 /**
  * Validates if a promo is currently active according to its date, weekday, and happy hour schedule.
  */
@@ -21,13 +65,13 @@ export function isPromoActive(promo, now = new Date()) {
   // 1. Date range check
   const startsAtRaw = promo.startsAt ?? promo.starts_at
   if (startsAtRaw) {
-    const startsAt = new Date(startsAtRaw)
-    if (now < startsAt) return false
+    const startsAt = parsePromoStartDate(startsAtRaw)
+    if (startsAt && now < startsAt) return false
   }
   const endsAtRaw = promo.endsAt ?? promo.ends_at
   if (endsAtRaw) {
-    const endsAt = new Date(endsAtRaw)
-    if (now > endsAt) return false
+    const endsAt = parsePromoEndDate(endsAtRaw)
+    if (endsAt && now > endsAt) return false
   }
 
   // 2. Weekday check (1 = Senin, 7 = Minggu)
@@ -176,9 +220,10 @@ export function evaluatePromoDiscount(promo, cartItems = [], customer = null) {
   let discount = 0
 
   if (discountType === 'percent') {
-    // Normalize percentage value to 0..1 rate (supports direct 1-100% and legacy scaled values > 100)
-    const rate = discountValue > 100 ? discountValue / 10000 : discountValue / 100
-    discount = Math.round(eligibleAmount * rate)
+    // Normalize percentage to basis points (1000 = 10%) and floor to match server PromoEvaluator:
+    // floor(eligibleAmount * basisPoints / 10000)
+    const basisPoints = discountValue > 100 ? discountValue : Math.round(discountValue * 100)
+    discount = Math.floor((eligibleAmount * basisPoints) / 10000)
     const maxDiscount = promo.maxDiscount !== undefined && promo.maxDiscount !== null
       ? Number(promo.maxDiscount)
       : (promo.max_discount !== undefined && promo.max_discount !== null ? Number(promo.max_discount) : null)
@@ -186,6 +231,7 @@ export function evaluatePromoDiscount(promo, cartItems = [], customer = null) {
     if (maxDiscount !== null && maxDiscount > 0) {
       discount = Math.min(discount, maxDiscount)
     }
+    return Math.max(0, Math.floor(discount))
   } else if (discountType === 'fixed') {
     discount = Math.min(eligibleAmount, discountValue)
   } else if (discountType === 'price_override') {
@@ -424,6 +470,20 @@ export const usePromoStore = defineStore('promo', {
 
     calculateDiscount(promo, cartItems, customer = null) {
       return evaluatePromoDiscount(promo, cartItems, customer)
+    },
+
+    getBestPromoForCart(cartItems = [], customer = null, now = new Date()) {
+      let bestPromo = null
+      let bestDiscount = 0
+      for (const promo of this.promos) {
+        if (!isPromoActive(promo, now)) continue
+        const amount = evaluatePromoDiscount(promo, cartItems, customer)
+        if (amount > bestDiscount) {
+          bestDiscount = amount
+          bestPromo = promo
+        }
+      }
+      return bestPromo
     },
   },
 })

@@ -202,9 +202,14 @@ function normalizeItem(item) {
   const subtotal = Number(item?.subtotal ?? item?.lineSubtotal)
   const lineTotal = Number.isFinite(subtotal) ? subtotal : safeQty * safePrice
 
+  const resolvedUnit =
+    item?.kind === 'service'
+      ? item?.pricingUnit ?? item?.unit ?? ''
+      : item?.unit ?? item?.pricingUnit ?? ''
+
   return {
     name: item?.name ?? item?.serviceName ?? '-',
-    unit: item?.pricingUnit ?? item?.unit ?? '',
+    unit: resolvedUnit,
     qty: safeQty,
     price: safePrice,
     lineTotal,

@@ -63,12 +63,35 @@ export const useSyncReconciliationStore = defineStore('syncReconciliation', () =
 
     try {
       const cloudStore = useCloudSessionStore()
+      let effectiveDeviceId = cloudStore.deviceIdentifier
+      if (!effectiveDeviceId && typeof cloudStore.ensureDeviceIdentifier === 'function') {
+        try {
+          effectiveDeviceId = await cloudStore.ensureDeviceIdentifier()
+        } catch {
+          // non-blocking
+        }
+      }
+      if (!effectiveDeviceId) {
+        const activeAdapter = cloudStore?.adapter?.value ?? cloudStore?.adapter ?? null
+        if (activeAdapter && typeof activeAdapter.loadDeviceIdentifier === 'function') {
+          try {
+            effectiveDeviceId = await activeAdapter.loadDeviceIdentifier()
+          } catch {
+            // non-blocking
+          }
+        }
+      }
+
       const context = options.context ?? {
         user: cloudStore.user,
-        selectedBusiness: cloudStore.selectedBusiness,
-        selectedOutlet: cloudStore.selectedOutlet,
+        selectedBusiness: cloudStore.selectedBusiness
+          ? { ...cloudStore.selectedBusiness, id: Number(cloudStore.selectedBusiness.id) }
+          : null,
+        selectedOutlet: cloudStore.selectedOutlet
+          ? { ...cloudStore.selectedOutlet, id: Number(cloudStore.selectedOutlet.id) }
+          : null,
         cloudAccess: cloudStore.isOperationalCloudAccess,
-        deviceIdentifier: cloudStore.deviceIdentifier,
+        deviceIdentifier: effectiveDeviceId,
         registeredDeviceId: cloudStore.registeredDeviceId,
       }
 

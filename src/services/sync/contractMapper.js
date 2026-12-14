@@ -796,7 +796,7 @@ export async function mapOutboxEntries(
         payload.appliedPromo?.id ??
         null
 
-      if (rawPromoSyncId && isUuid(rawPromoSyncId)) {
+      if (rawPromoSyncId && isUuid(rawPromoSyncId) && saleChange.discount_amount > 0) {
         saleChange.promo_sync_id = rawPromoSyncId.toLowerCase()
       }
 
@@ -1233,10 +1233,12 @@ export async function mapOutboxEntries(
       }
 
       const discVal = Number(payload.discountValue ?? 0)
+      // Server multiplies percent values in 1..100 by 100 to basis points; values > 100 are treated as basis points.
+      // Send 1% as 1 (never 100, which server would interpret as 100%), and 2..100% as 200..10000 basis points.
       const discountValue =
-        payload.discountType === 'percent' && discVal > 0 && discVal <= 100
-          ? discVal * 100
-          : discVal
+        payload.discountType === 'percent' && discVal > 1 && discVal <= 100
+          ? Math.round(discVal * 100)
+          : Math.round(discVal)
 
       const promoChange = {
         sync_id: syncId,

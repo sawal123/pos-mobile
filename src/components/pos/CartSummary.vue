@@ -5,8 +5,10 @@ import BaseCard from '@/components/base/BaseCard.vue'
 import { formatCurrency } from '@/utils/formatters'
 import { useBusinessStore } from '@/stores/businessStore'
 import { useCartStore } from '@/stores/cartStore'
+import { useCustomerStore } from '@/stores/customerStore'
 import { useTableStore } from '@/stores/tableStore'
 import { useTransactionStore } from '@/stores/transactionStore'
+import { resolveTransactionCustomer } from '@/utils/customerDisplay'
 
 defineProps({
   subtotal: {
@@ -64,15 +66,30 @@ defineEmits(['checkout', 'select-promo', 'remove-promo'])
 let businessStore = null
 let tableStore = null
 let cartStore = null
+let customerStore = null
 let transactionStore = null
 
 try {
   businessStore = useBusinessStore()
   tableStore = useTableStore()
   cartStore = useCartStore()
+  customerStore = useCustomerStore()
   transactionStore = useTransactionStore()
 } catch {
   // outside Pinia scope fallback
+}
+
+const editingCustomerLabel = computed(() => {
+  if (!cartStore) return ''
+  const name = cartStore.selectedCustomer?.name || cartStore.customerName || ''
+  const phone = cartStore.selectedCustomer?.phone || cartStore.customerPhone || ''
+  if (name && phone && name !== phone) return `${name} • ${phone}`
+  return name || phone
+})
+
+function formatOrderOptionCustomer(order) {
+  const { name, displayPhone } = resolveTransactionCustomer(order, customerStore, 'Walk-in')
+  return displayPhone ? `${name} (${displayPhone})` : name
 }
 
 const isTableManagementEnabled = computed(() => {
@@ -126,10 +143,10 @@ function onAttachToOrderSelect(orderId) {
           <span class="inline-block h-2 w-2 rounded-full bg-sky-500 animate-pulse"></span>
           <span class="font-bold">Menambah: {{ cartStore.editingTransactionInvoice }}</span>
         </div>
-        <p v-if="cartStore.tableNumber || cartStore.customerName" class="text-[10px] text-sky-600 dark:text-sky-400 mt-0.5 truncate">
+        <p v-if="cartStore.tableNumber || editingCustomerLabel" class="text-[10px] text-sky-600 dark:text-sky-400 mt-0.5 truncate">
           {{ cartStore.tableNumber ? `Meja ${cartStore.tableNumber}` : '' }}
-          {{ cartStore.tableNumber && cartStore.customerName ? '• ' : '' }}
-          {{ cartStore.customerName ? cartStore.customerName : '' }}
+          {{ cartStore.tableNumber && editingCustomerLabel ? '• ' : '' }}
+          {{ editingCustomerLabel }}
         </p>
       </div>
       <button
@@ -166,7 +183,7 @@ function onAttachToOrderSelect(orderId) {
           :key="order.id"
           :value="order.id"
         >
-          {{ order.invoiceNumber || order.id }} - {{ order.customer || 'Walk-in' }} {{ order.tableNumber ? `(Meja ${order.tableNumber})` : '' }}
+          {{ order.invoiceNumber || order.id }} - {{ formatOrderOptionCustomer(order) }} {{ order.tableNumber ? `(Meja ${order.tableNumber})` : '' }}
         </option>
       </select>
     </div>

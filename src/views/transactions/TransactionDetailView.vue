@@ -8,10 +8,12 @@ import BaseInput from '@/components/base/BaseInput.vue'
 import { useBusinessStore } from '@/stores/businessStore'
 import { useCashStore } from '@/stores/cashStore'
 import { useCloudSessionStore } from '@/stores/cloudSessionStore'
+import { useCustomerStore } from '@/stores/customerStore'
 import { usePaymentMethodStore } from '@/stores/paymentMethodStore'
 import { useProductStore } from '@/stores/productStore'
 import { useSyncPushStore } from '@/stores/syncPushStore'
 import { useTransactionStore } from '@/stores/transactionStore'
+import { resolveTransactionCustomer } from '@/utils/customerDisplay'
 import { formatCurrency, formatDateTime } from '@/utils/formatters'
 
 const route = useRoute()
@@ -19,6 +21,7 @@ const router = useRouter()
 const businessStore = useBusinessStore()
 const cashStore = useCashStore()
 const cloudStore = useCloudSessionStore()
+const customerStore = useCustomerStore()
 const paymentMethodStore = usePaymentMethodStore()
 const productStore = useProductStore()
 const transactionStore = useTransactionStore()
@@ -65,20 +68,12 @@ const transaction = computed(() =>
 
 const laundryStatuses = ['Masuk', 'Diproses', 'Siap Diambil', 'Selesai']
 
-const displayCustomerName = computed(() => {
-  if (!transaction.value) return 'Walk-in Customer'
-  const t = transaction.value
-  return (
-    t.customer ||
-    t.customerName ||
-    t.customer_name ||
-    t.guestName ||
-    t.guest_name ||
-    t.customerSnapshot?.name ||
-    t.customer_snapshot?.name ||
-    'Walk-in Customer'
-  )
-})
+const resolvedCustomer = computed(() =>
+  resolveTransactionCustomer(transaction.value, customerStore),
+)
+
+const displayCustomerName = computed(() => resolvedCustomer.value.name)
+const displayCustomerPhone = computed(() => resolvedCustomer.value.displayPhone)
 
 const displayInvoiceNumber = computed(() => {
   if (!transaction.value) return ''
@@ -635,10 +630,17 @@ async function copyInvoiceNumber() {
               </button>
             </div>
 
-            <!-- Customer Name -->
-            <h2 class="mt-1.5 text-xl font-bold text-ink-primary truncate">
+            <!-- Customer Name & Phone -->
+            <h2 class="mt-1.5 text-xl font-bold text-ink-primary truncate" data-testid="transaction-detail-customer-name">
               {{ displayCustomerName }}
             </h2>
+            <p
+              v-if="displayCustomerPhone"
+              class="mt-0.5 font-mono text-xs font-medium text-ink-secondary truncate"
+              data-testid="transaction-detail-customer-phone"
+            >
+              {{ displayCustomerPhone }}
+            </p>
 
             <!-- Timestamp & ID reference -->
             <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-secondary">

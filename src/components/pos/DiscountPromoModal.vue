@@ -170,6 +170,19 @@ function selectPromo(promo) {
   cartStore.applyPromo(promo)
   emit('close')
 }
+
+const sortedActivePromos = computed(() => {
+  return [...promoStore.activePromos]
+    .map((promo) => ({
+      promo,
+      estimatedDiscount: promoStore.calculateDiscount(
+        promo,
+        cartStore.items,
+        cartStore.selectedCustomer,
+      ),
+    }))
+    .sort((a, b) => b.estimatedDiscount - a.estimatedDiscount)
+})
 </script>
 
 <template>
@@ -334,9 +347,9 @@ function selectPromo(promo) {
         <div class="border-t border-zinc-100 pt-3 dark:border-slate-700/50">
           <p class="mb-2 text-xs font-semibold text-ink-secondary">Voucher &amp; Promo Aktif</p>
 
-          <div v-if="promoStore.activePromos.length" class="max-h-60 space-y-2 overflow-y-auto no-scrollbar pr-0.5">
+          <div v-if="sortedActivePromos.length" class="max-h-60 space-y-2 overflow-y-auto no-scrollbar pr-0.5">
             <div
-              v-for="promo in promoStore.activePromos"
+              v-for="{ promo, estimatedDiscount } in sortedActivePromos"
               :key="promo.id"
               class="flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 transition"
               :class="
@@ -346,7 +359,7 @@ function selectPromo(promo) {
               "
             >
               <div class="min-w-0 space-y-0.5">
-                <div class="flex items-center gap-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
                   <span class="truncate text-xs font-bold text-ink-primary">{{ promo.name }}</span>
                   <span
                     v-if="promo.code"
@@ -359,6 +372,13 @@ function selectPromo(promo) {
                     class="shrink-0 rounded-md border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-amber-300"
                   >
                     Khusus Pelanggan
+                  </span>
+                  <span
+                    v-if="estimatedDiscount > 0"
+                    class="shrink-0 rounded-md bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300"
+                    data-testid="promo-estimated-savings"
+                  >
+                    Hemat {{ formatCurrency(estimatedDiscount) }}
                   </span>
                 </div>
                 <p class="text-[11px] text-ink-secondary">

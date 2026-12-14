@@ -42,7 +42,7 @@ describe('customer phone in cart', () => {
       await wrapper.get('input').setValue(phone)
       expect(wrapper.get('[data-testid="cart-customer-match"]').text()).toBe('Budi')
       expect(useCartStore().selectedCustomer.id).toBe('c1')
-      expect(wrapper.get('input').element.value).toBe(phone)
+      expect(wrapper.get('input').element.value).toBe('Budi')
     },
   )
 
@@ -88,7 +88,7 @@ describe('customer phone in cart', () => {
     const first = mountInput('desktop-phone')
     const second = mountInput('mobile-phone')
     await first.get('input').setValue('081234567890')
-    expect(second.get('input').element.value).toBe('081234567890')
+    expect(second.get('input').element.value).toBe('Budi')
     expect(second.text()).toContain('Budi')
     useCartStore().addItem({ id: 'p1', name: 'Beras', price: 10000, stock: 10 })
     useCartStore().removeItem('p1')
@@ -160,7 +160,7 @@ describe('customer phone in cart', () => {
     await input.setValue('081355555555')
     expect(wrapper.get('[data-testid="selected-customer-label"]').text()).toBe('Sari')
     const cart = mountInput()
-    expect(cart.get('input').element.value).toBe('081355555555')
+    expect(cart.get('input').element.value).toBe('Sari')
     expect(cart.text()).toContain('Sari')
     await wrapper.get('[data-testid="btn-clear-customer"]').trigger('click')
     expect(useCartStore().selectedCustomer).toBeNull()

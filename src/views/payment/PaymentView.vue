@@ -174,6 +174,17 @@ const currentCustomerDisplay = computed(() => {
   return 'Walk-in Customer'
 })
 
+const currentCustomerPhone = computed(() => {
+  const phone = String(selectedCustomer.value?.phone || cartStore.customerPhone || '').trim()
+  if (!phone) return ''
+  const normalizedPhone = normalizeCustomerPhone(phone)
+  const normalizedDisplay = normalizeCustomerPhone(currentCustomerDisplay.value)
+  if (phone === currentCustomerDisplay.value || (normalizedPhone && normalizedPhone === normalizedDisplay)) {
+    return ''
+  }
+  return phone
+})
+
 function onSelectCustomer(customer) {
   cartStore.selectCustomer(customer)
   cartStore.setCustomerName('')
@@ -611,9 +622,18 @@ async function goToTransactions() {
         />
 
         <div class="flex items-center justify-between gap-2 text-[11px]">
-          <span class="truncate text-ink-secondary font-medium" data-testid="selected-customer-label">
-            {{ currentCustomerDisplay }}
-          </span>
+          <div class="min-w-0 flex items-center gap-1.5 truncate">
+            <span class="truncate text-ink-secondary font-medium" data-testid="selected-customer-label">
+              {{ currentCustomerDisplay }}
+            </span>
+            <span
+              v-if="currentCustomerPhone"
+              class="shrink-0 font-mono text-ink-secondary/80"
+              data-testid="selected-customer-phone"
+            >
+              • {{ currentCustomerPhone }}
+            </span>
+          </div>
           <button
             v-if="selectedCustomer || customerQuery"
             type="button"
@@ -806,9 +826,20 @@ async function goToTransactions() {
           @select-promo="showPromoModal = true"
           @remove-promo="handleRemovePaymentDiscount"
         />
-        <div class="flex items-center justify-between border-t border-zinc-100 pt-2.5 text-xs text-ink-secondary dark:border-slate-800">
-          <span>Pelanggan</span>
-          <span class="font-semibold text-ink-primary dark:text-white truncate max-w-[180px]">{{ currentCustomerDisplay }}</span>
+        <div class="flex items-start justify-between gap-2 border-t border-zinc-100 pt-2.5 text-xs text-ink-secondary dark:border-slate-800">
+          <span class="shrink-0">Pelanggan</span>
+          <div class="min-w-0 text-right">
+            <p class="font-semibold text-ink-primary dark:text-white truncate max-w-[200px]">
+              {{ currentCustomerDisplay }}
+            </p>
+            <p
+              v-if="currentCustomerPhone"
+              class="text-[11px] font-mono text-ink-secondary truncate max-w-[200px]"
+              data-testid="summary-customer-phone"
+            >
+              {{ currentCustomerPhone }}
+            </p>
+          </div>
         </div>
 
         <!-- Cash Details: Minimalist Summary + Edit Modal Trigger -->

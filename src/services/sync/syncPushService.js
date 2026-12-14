@@ -924,9 +924,13 @@ export function createSyncPushService({
                 : null
           } else if (recon?.code === 'SYNC_RECONCILIATION_NOT_FOUND') {
             // Server confirmed request was NOT committed.
-            // Safely clear reconciliationRequired and mark outcome as not_found so it can be resent!
+            // Safely clear reconciliationRequired & acceptanceUnknown so it can be resent cleanly.
             existingEnvelope.reconciliationRequired = false
             existingEnvelope.reconciliationOutcome = 'not_found'
+            existingEnvelope.acceptanceUnknown = false
+            if (existingEnvelope.acceptance === 'unknown') {
+              existingEnvelope.acceptance = 'not_found'
+            }
             if (adapter && typeof adapter.saveSyncPushInflight === 'function') {
               try {
                 await adapter.saveSyncPushInflight(existingEnvelope)
@@ -1008,13 +1012,17 @@ export function createSyncPushService({
       // lose acknowledged data. Re-plan only when a condition changed.
       let useExistingEnvelope = Boolean(existingEnvelope)
 
-      if (existingEnvelope && existingEnvelope.rejectionCode) {
+      if (
+        existingEnvelope &&
+        (existingEnvelope.rejectionCode || existingEnvelope.reconciliationOutcome === 'not_found')
+      ) {
         if (options.force === true || options.forceReplan === true) {
           if (adapter && typeof adapter.clearSyncPushInflight === 'function') {
             await adapter.clearSyncPushInflight()
           }
+          existingEnvelope = null
           useExistingEnvelope = false
-        } else {
+        } else if (existingEnvelope.rejectionCode) {
           const remainingForFingerprint = await activeQueueService.countPending()
           const pendingForFingerprint = await activeQueueService.listPending({
             limit: Math.max(remainingForFingerprint, 1),
@@ -2107,8 +2115,16 @@ export function createSyncPushService({
           response.error?.data?.violations ??
           []
 
+        const violationSummary =
+          Array.isArray(violations) && violations.length > 0
+            ? ` (${violations
+                .slice(0, 3)
+                .map((v) => `${v?.entity || 'sync'}: ${v?.reason || v?.operation || 'ditolak'}`)
+                .join(', ')})`
+            : ''
+
         const rejectionMessage = isOperationNotAllowed
-          ? 'Server menolak sebagian operasi untuk peran ini. Data lokal tetap aman dan akan dikirim ulang setelah izin diperbarui.'
+          ? `Server menolak sebagian operasi untuk peran ini${violationSummary}. Data lokal tetap aman dan akan dikirim ulang setelah izin diperbarui.`
           : (isOutletAccessDenied
             ? 'Akun kasir ini hanya memiliki akses untuk cabang yang ditugaskan. Perangkat ini terdaftar di cabang berbeda.'
             : (response.data?.message ??

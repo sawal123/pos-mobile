@@ -5,12 +5,16 @@ import { RouterLink } from 'vue-router'
 import TransactionCard from '@/components/transaction/TransactionCard.vue'
 import { useBusinessStore } from '@/stores/businessStore'
 import { useCloudSessionStore } from '@/stores/cloudSessionStore'
+import { useCustomerStore } from '@/stores/customerStore'
 import { useSyncPullStore } from '@/stores/syncPullStore'
 import { useSyncStatusStore } from '@/stores/syncStatusStore'
 import { useTransactionStore } from '@/stores/transactionStore'
+import { resolveTransactionCustomer } from '@/utils/customerDisplay'
+import { normalizeCustomerPhone } from '@/utils/customerPhone'
 import { formatCurrency, toLocalDateString } from '@/utils/formatters'
 
 const transactionStore = useTransactionStore()
+const customerStore = useCustomerStore()
 const businessStore = useBusinessStore()
 const cloudStore = useCloudSessionStore()
 const syncPullStore = useSyncPullStore()
@@ -281,11 +285,18 @@ const filteredTransactions = computed(() => {
     const q = searchQuery.value.trim().toLowerCase()
     if (q) {
       const inv = String(t.invoiceNumber || t.invoice_number || t.orderNumber || t.order_number || t.id || '').toLowerCase()
-      const customer = String(t.customer || t.customer_name || (typeof t.customer === 'object' ? t.customer?.name : '') || '').toLowerCase()
+      const resolvedCust = resolveTransactionCustomer(t, customerStore, '')
+      const customer = `${String(t.customer || t.customer_name || (typeof t.customer === 'object' ? t.customer?.name : '') || '')} ${resolvedCust.name}`.toLowerCase()
+      const phone = String(resolvedCust.phone || '').toLowerCase()
+      const normalizedQ = normalizeCustomerPhone(q)
+      const normalizedPhone = normalizedQ ? normalizeCustomerPhone(resolvedCust.phone) : ''
+      const phoneMatch =
+        phone.includes(q) ||
+        (Boolean(normalizedQ) && Boolean(normalizedPhone) && normalizedPhone.includes(normalizedQ))
       const itemMatch = Array.isArray(t.items)
         ? t.items.some((it) => String(it.name || it.product_name || it.serviceName || '').toLowerCase().includes(q))
         : false
-      if (!inv.includes(q) && !customer.includes(q) && !itemMatch) {
+      if (!inv.includes(q) && !customer.includes(q) && !phoneMatch && !itemMatch) {
         return false
       }
     }

@@ -3,6 +3,7 @@ import { useTaxStore } from '@/stores/taxStore'
 import { usePromoStore } from '@/stores/promoStore'
 import { useCustomerStore } from '@/stores/customerStore'
 import { normalizeCustomerPhone } from '@/utils/customerPhone'
+import { resolveTransactionCustomer } from '@/utils/customerDisplay'
 
 function itemPrice(item) {
   return Number(item.price ?? item.unitPrice) || 0
@@ -299,8 +300,9 @@ export const useCartStore = defineStore('cart', {
       })
 
       this.tableNumber = transaction.tableNumber || transaction.table_number || ''
-      this.customerName = transaction.customer || transaction.customerSnapshot?.name || ''
-      this.customerPhone = transaction.customerSnapshot?.phone || ''
+      const resolvedCustomer = resolveTransactionCustomer(transaction, useCustomerStore(), '')
+      this.customerName = resolvedCustomer.name
+      this.customerPhone = resolvedCustomer.phone
       this.customerId = transaction.customerId || transaction.customerSnapshot?.id || null
       this.appliedPromo = transaction.appliedPromo || null
     },

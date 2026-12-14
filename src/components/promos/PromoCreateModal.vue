@@ -307,8 +307,8 @@ function handlePinConfirmed() {
         ? Number(usageLimitTotal.value)
         : null,
     status: isActive.value ? 'active' : 'inactive',
-    startsAt: startsAt.value ? new Date(startsAt.value).toISOString() : null,
-    endsAt: endsAt.value ? new Date(endsAt.value).toISOString() : null,
+    startsAt: startsAt.value ? new Date(`${startsAt.value}T00:00:00`).toISOString() : null,
+    endsAt: endsAt.value ? new Date(`${endsAt.value}T23:59:59`).toISOString() : null,
     targets,
   }
 

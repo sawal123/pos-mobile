@@ -7,9 +7,11 @@ import BaseInput from '@/components/base/BaseInput.vue'
 import BaseSheet from '@/components/base/BaseSheet.vue'
 import { useBusinessStore } from '@/stores/businessStore'
 import { useCashStore } from '@/stores/cashStore'
+import { useCustomerStore } from '@/stores/customerStore'
 import { usePaymentMethodStore } from '@/stores/paymentMethodStore'
 import { useSyncPushStore } from '@/stores/syncPushStore'
 import { useTransactionStore } from '@/stores/transactionStore'
+import { resolveTransactionCustomer } from '@/utils/customerDisplay'
 import { formatCurrency, formatDateTime } from '@/utils/formatters'
 
 const props = defineProps({
@@ -23,10 +25,15 @@ const emit = defineEmits(['close', 'add-to-order', 'edit-order'])
 
 const router = useRouter()
 const transactionStore = useTransactionStore()
+const customerStore = useCustomerStore()
 const businessStore = useBusinessStore()
 const syncPushStore = useSyncPushStore()
 const cashStore = useCashStore()
 const paymentMethodStore = usePaymentMethodStore()
+
+function getOrderCustomer(order) {
+  return resolveTransactionCustomer(order, customerStore)
+}
 
 const feedbackMsg = ref('')
 
@@ -283,7 +290,14 @@ function viewAllTransactions() {
                 </span>
               </div>
               <p class="truncate text-xs font-medium text-ink-secondary mt-0.5">
-                {{ order.customer || order.customerName || order.customer_name || order.customerSnapshot?.name || 'Walk-in Customer' }}
+                <span data-testid="active-order-customer-name">{{ getOrderCustomer(order).name }}</span>
+                <span
+                  v-if="getOrderCustomer(order).displayPhone"
+                  class="ml-1 font-mono text-[11px] text-ink-secondary/90"
+                  data-testid="active-order-customer-phone"
+                >
+                  • {{ getOrderCustomer(order).displayPhone }}
+                </span>
                 <span v-if="order.tableNumber || order.table_number" class="ml-1 font-bold text-amber-700 dark:text-amber-400">
                   • Meja {{ order.tableNumber || order.table_number }}
                 </span>

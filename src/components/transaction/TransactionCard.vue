@@ -3,9 +3,17 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
 import BaseBadge from '@/components/base/BaseBadge.vue'
+import { useCustomerStore } from '@/stores/customerStore'
+import { resolveTransactionCustomer } from '@/utils/customerDisplay'
 import { formatCurrency, formatDateTime } from '@/utils/formatters'
 
 const router = useRouter()
+let customerStore = null
+try {
+  customerStore = useCustomerStore()
+} catch {
+  // outside Pinia scope fallback
+}
 
 const props = defineProps({
   transaction: {
@@ -143,19 +151,12 @@ const txDate = computed(() => {
   return props.transaction.createdAt || props.transaction.created_at || props.transaction.date || props.transaction.timestamp
 })
 
-const displayCustomerName = computed(() => {
-  const t = props.transaction
-  return (
-    t.customer ||
-    t.customerName ||
-    t.customer_name ||
-    t.guestName ||
-    t.guest_name ||
-    t.customerSnapshot?.name ||
-    t.customer_snapshot?.name ||
-    'Walk-in Customer'
-  )
+const resolvedCustomer = computed(() => {
+  return resolveTransactionCustomer(props.transaction, customerStore)
 })
+
+const displayCustomerName = computed(() => resolvedCustomer.value.name)
+const displayCustomerPhone = computed(() => resolvedCustomer.value.displayPhone)
 </script>
 
 <template>
@@ -190,9 +191,18 @@ const displayCustomerName = computed(() => {
 
     <!-- Middle: Customer & Items Preview -->
     <div>
-      <h3 class="text-base font-semibold text-ink-primary truncate">
-        {{ displayCustomerName }}
-      </h3>
+      <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
+        <h3 class="text-base font-semibold text-ink-primary truncate" data-testid="transaction-customer-name">
+          {{ displayCustomerName }}
+        </h3>
+        <span
+          v-if="displayCustomerPhone"
+          class="font-mono text-xs text-ink-secondary shrink-0"
+          data-testid="transaction-customer-phone"
+        >
+          {{ displayCustomerPhone }}
+        </span>
+      </div>
 
       <p v-if="itemsPreview" class="mt-0.5 text-xs text-ink-secondary truncate">
         {{ itemsPreview }}
