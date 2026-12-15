@@ -589,9 +589,24 @@ async function goToTransactions() {
   <div class="grid gap-4 pb-40 lg:grid-cols-[1fr_380px] xl:grid-cols-[1fr_400px] items-start md:gap-5 md:pb-0">
     <!-- Left Column: Payment Details -->
     <section class="min-w-0 space-y-4">
-      <div>
-        <p class="text-xs font-bold uppercase tracking-[0.18em] text-primary">Payment</p>
-        <h2 class="mt-1 text-xl font-bold text-ink-primary">Pilih Metode Pembayaran</h2>
+      <div class="flex items-center gap-3">
+        <button
+          type="button"
+          aria-label="Kembali ke POS"
+          title="Kembali ke POS"
+          data-testid="payment-back-btn"
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-zinc-200"
+          @click="router.push('/pos')"
+        >
+          <span class="sr-only">Kembali</span>
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+        <div class="min-w-0">
+          <p class="text-xs font-bold uppercase tracking-[0.18em] text-primary">Payment</p>
+          <h2 class="mt-0.5 text-xl font-bold text-ink-primary truncate">Pilih Metode Pembayaran</h2>
+        </div>
       </div>
 
       <!-- Minimalist Payment Methods in a 4-Column Grid -->
@@ -606,159 +621,6 @@ async function goToTransactions() {
           <PaymentMethodCard :method="method" :active="selectedMethod === method.id" />
         </button>
       </div>
-
-      <!-- Compact Customer Selector -->
-      <BaseCard class="space-y-2 border border-zinc-200/70 p-4">
-        <div class="flex items-center justify-between">
-          <p class="text-xs font-semibold text-ink-primary">Pelanggan</p>
-          <span class="text-[11px] text-ink-secondary">Opsional</span>
-        </div>
-
-        <CustomerAutocomplete
-          v-model="customerQuery"
-          testid="input-customer-search"
-          placeholder="Cari nama / nomor pelanggan"
-          @select="onSelectCustomer"
-        />
-
-        <div class="flex items-center justify-between gap-2 text-[11px]">
-          <div class="min-w-0 flex items-center gap-1.5 truncate">
-            <span class="truncate text-ink-secondary font-medium" data-testid="selected-customer-label">
-              {{ currentCustomerDisplay }}
-            </span>
-            <span
-              v-if="currentCustomerPhone"
-              class="shrink-0 font-mono text-ink-secondary/80"
-              data-testid="selected-customer-phone"
-            >
-              • {{ currentCustomerPhone }}
-            </span>
-          </div>
-          <button
-            v-if="selectedCustomer || customerQuery"
-            type="button"
-            data-testid="btn-clear-customer"
-            class="shrink-0 rounded-lg border border-zinc-200 px-2.5 py-1 font-semibold text-ink-secondary transition active:bg-zinc-100"
-            @click="clearCustomer"
-          >
-            Hapus
-          </button>
-        </div>
-      </BaseCard>
-
-      <!-- Minimalist Discount & Voucher Section -->
-      <BaseCard
-        class="space-y-2.5 border border-zinc-200/70 p-3.5 dark:border-slate-700/60"
-        data-testid="payment-discount-card"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary dark:bg-indigo-500/15 dark:text-indigo-300">
-              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
-                <line x1="7" y1="7" x2="7.01" y2="7" />
-              </svg>
-            </span>
-            <span class="truncate text-xs font-semibold text-ink-primary">Diskon / Voucher</span>
-          </div>
-
-          <button
-            type="button"
-            data-testid="btn-open-promo-modal"
-            class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-primary/25 bg-primary/8 px-2.5 py-1 text-[11px] font-semibold text-primary transition hover:bg-primary/15 active:scale-95 cursor-pointer dark:border-indigo-400/30 dark:bg-indigo-500/15 dark:text-indigo-300"
-            @click="showPromoModal = true"
-          >
-            <span>Pilih Voucher</span>
-            <span
-              v-if="promoStore.activePromos.length"
-              class="rounded-full bg-primary px-1.5 py-0.2 font-mono text-[10px] font-bold text-white"
-            >
-              {{ promoStore.activePromos.length }}
-            </span>
-          </button>
-        </div>
-
-        <!-- Active Discount / Promo Pill -->
-        <div
-          v-if="cartStore.appliedPromo || cartStore.discount > 0"
-          data-testid="payment-active-discount"
-          class="flex items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/12 dark:text-emerald-300"
-        >
-          <span class="truncate font-semibold">
-            {{ cartStore.discountLabel || cartStore.appliedPromo?.name || 'Diskon' }}
-          </span>
-          <div class="flex shrink-0 items-center gap-1.5">
-            <span class="font-mono font-bold">-{{ formatCurrency(cartStore.discount) }}</span>
-            <button
-              type="button"
-              data-testid="btn-remove-payment-discount"
-              aria-label="Hapus diskon"
-              title="Hapus diskon"
-              class="flex h-5 w-5 items-center justify-center rounded-md text-[11px] text-emerald-700/70 transition hover:bg-rose-500/15 hover:text-rose-500 cursor-pointer dark:text-emerald-300/80"
-              @click="handleRemovePaymentDiscount"
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-
-        <!-- Unified Single-Row Manual Discount Input -->
-        <div
-          class="flex h-10 items-center gap-1.5 rounded-xl border border-zinc-200/90 bg-surface px-1.5 transition focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 dark:border-slate-700/70 dark:bg-[#121624]"
-        >
-          <div class="inline-flex h-7 shrink-0 items-center rounded-lg bg-card p-0.5 shadow-2xs dark:bg-[#1B2133]">
-            <button
-              type="button"
-              data-testid="payment-discount-type-fixed"
-              class="h-6 rounded-md px-2 text-[11px] font-bold transition cursor-pointer"
-              :class="
-                inlineDiscountType === 'fixed'
-                  ? 'bg-primary text-white shadow-2xs'
-                  : 'text-ink-secondary hover:text-ink-primary'
-              "
-              @click="switchInlineDiscountType('fixed')"
-            >
-              Rp
-            </button>
-            <button
-              type="button"
-              data-testid="payment-discount-type-percent"
-              class="h-6 rounded-md px-2 text-[11px] font-bold transition cursor-pointer"
-              :class="
-                inlineDiscountType === 'percent'
-                  ? 'bg-primary text-white shadow-2xs'
-                  : 'text-ink-secondary hover:text-ink-primary'
-              "
-              @click="switchInlineDiscountType('percent')"
-            >
-              %
-            </button>
-          </div>
-
-          <input
-            v-model="inlineDiscountInput"
-            type="text"
-            inputmode="decimal"
-            data-testid="payment-discount-input"
-            :placeholder="inlineDiscountType === 'percent' ? 'Diskon % (cth: 10)' : 'Ketik diskon Rp...'"
-            class="min-w-0 flex-1 bg-transparent px-1.5 text-xs font-semibold text-ink-primary outline-none placeholder:font-normal placeholder:text-ink-secondary/70"
-            @keydown.enter="applyInlineDiscount"
-          />
-
-          <button
-            type="button"
-            data-testid="btn-apply-payment-discount"
-            class="h-7 shrink-0 rounded-lg bg-primary/12 px-2.5 text-[11px] font-bold text-primary transition hover:bg-primary hover:text-white active:scale-95 cursor-pointer dark:bg-indigo-500/20 dark:text-indigo-300 dark:hover:bg-primary dark:hover:text-white"
-            @click="applyInlineDiscount"
-          >
-            Terapkan
-          </button>
-        </div>
-
-        <p v-if="discountErrorMessage" class="text-xs font-medium text-danger">
-          {{ discountErrorMessage }}
-        </p>
-      </BaseCard>
 
       <!-- Accessible/Testing harness for cash payment inputs when modal is closed -->
       <div v-if="isCashMethod || isTestEnvironment" class="sr-only" aria-hidden="true">
@@ -829,7 +691,10 @@ async function goToTransactions() {
         <div class="flex items-start justify-between gap-2 border-t border-zinc-100 pt-2.5 text-xs text-ink-secondary dark:border-slate-800">
           <span class="shrink-0">Pelanggan</span>
           <div class="min-w-0 text-right">
-            <p class="font-semibold text-ink-primary dark:text-white truncate max-w-[200px]">
+            <p
+              class="font-semibold text-ink-primary dark:text-white truncate max-w-[200px]"
+              data-testid="selected-customer-label"
+            >
               {{ currentCustomerDisplay }}
             </p>
             <p
