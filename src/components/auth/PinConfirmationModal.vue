@@ -22,6 +22,7 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'confirmed'])
 
+const isTestEnv = Boolean(import.meta.env?.VITEST || import.meta.env?.MODE === 'test')
 const cashierStore = useCashierStore()
 const pin = ref('')
 const errorMessage = ref('')
@@ -118,11 +119,12 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div
-    v-if="open"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in duration-200"
-    @click.self="$emit('close')"
-  >
+  <Teleport to="body" :disabled="isTestEnv">
+    <div
+      v-if="open"
+      class="fixed inset-0 z-[10000] m-0 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-in fade-in duration-200"
+      @click.self="$emit('close')"
+    >
     <div
       class="w-full max-w-sm rounded-3xl border border-zinc-200/80 bg-card p-5 shadow-2xl transition-all duration-200 dark:border-slate-700/60 dark:bg-[#1B2133]"
     >
@@ -285,6 +287,7 @@ onUnmounted(() => {
         </button>
       </div>
     </div>
-  </div>
+    </div>
+  </Teleport>
 </template>
 

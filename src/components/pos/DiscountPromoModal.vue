@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
+import PinConfirmationModal from '@/components/auth/PinConfirmationModal.vue'
 import { useCartStore } from '@/stores/cartStore'
 import { usePromoStore } from '@/stores/promoStore'
 import { formatCurrency } from '@/utils/formatters'
@@ -33,6 +34,8 @@ const manualErrorMessage = ref('')
 
 const promoCodeInput = ref('')
 const promoErrorMessage = ref('')
+const showPinModal = ref(false)
+const pendingManualDiscount = ref(null)
 
 watch(
   () => props.open,
@@ -42,6 +45,8 @@ watch(
     promoCodeInput.value = ''
     promoErrorMessage.value = ''
     manualErrorMessage.value = ''
+    showPinModal.value = false
+    pendingManualDiscount.value = null
 
     if (props.initialTab === 'promo' || props.initialTab === 'manual') {
       activeTab.value = props.initialTab
@@ -113,10 +118,18 @@ function handleApplyManualDiscount() {
     return
   }
 
-  cartStore.setManualDiscount({
+  pendingManualDiscount.value = {
     type: manualType.value,
     value: val,
-  })
+  }
+  showPinModal.value = true
+}
+
+function handleManualDiscountPinConfirmed() {
+  showPinModal.value = false
+  if (!pendingManualDiscount.value) return
+  cartStore.setManualDiscount(pendingManualDiscount.value)
+  pendingManualDiscount.value = null
   emit('close')
 }
 
@@ -426,5 +439,13 @@ const sortedActivePromos = computed(() => {
       </div>
     </div>
   </BaseModal>
+
+  <PinConfirmationModal
+    :open="showPinModal"
+    title="Konfirmasi Diskon Manual"
+    subtitle="Masukkan 6 digit PIN untuk menerapkan diskon manual"
+    @close="showPinModal = false"
+    @confirmed="handleManualDiscountPinConfirmed"
+  />
 </template>
 
