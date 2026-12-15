@@ -43,6 +43,9 @@ export const useSyncPushStore = defineStore('syncPush', () => {
     }
   }
 
+  let _directPushTimer = null
+  let _pendingFollowUpPush = false
+
   async function pushNow(options = {}) {
     if (!_pushService) {
       const activeAdapter = _adapter || cloudStore?.adapter?.value || cloudStore?.adapter
@@ -241,10 +244,12 @@ export const useSyncPushStore = defineStore('syncPush', () => {
       }
     } finally {
       loading.value = false
+      if (_pendingFollowUpPush) {
+        _pendingFollowUpPush = false
+        void pushIfOnline({ delay: 150 })
+      }
     }
   }
-
-  let _directPushTimer = null
 
   async function pushIfOnline({ delay = 100 } = {}) {
     if (_directPushTimer) {
@@ -269,11 +274,20 @@ export const useSyncPushStore = defineStore('syncPush', () => {
             return
           }
 
+          if (loading.value) {
+            _pendingFollowUpPush = true
+            resolve({ ok: true, queuedFollowUp: true })
+            return
+          }
+
           const scheduler =
             cloudStore.scheduler ?? cloudStore.getPersistenceScheduler?.()
           await scheduler?.flush?.()
 
           const result = await pushNow()
+          if (result?.code === 'SYNC_PUSH_IN_PROGRESS') {
+            _pendingFollowUpPush = true
+          }
           await syncStatusStore.refresh()
           resolve(result)
         } catch (err) {
