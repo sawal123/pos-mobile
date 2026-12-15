@@ -447,12 +447,15 @@ async function handleCheckout(options = {}) {
 </script>
 
 <template>
-  <div class="w-full min-w-0 space-y-4 md:space-y-5" :class="items.length ? 'pb-20 md:pb-0' : ''">
+  <div
+    class="w-full min-w-0 space-y-4 md:flex md:h-full md:flex-col md:space-y-4 md:overflow-hidden"
+    :class="items.length ? 'pb-20 md:pb-0' : ''"
+  >
     <!-- Active Editing Order Banner -->
     <div
       v-if="cartStore.isEditingOrder"
       data-testid="editing-order-banner"
-      class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border-2 border-sky-400 bg-sky-50/90 p-3.5 shadow-sm dark:border-sky-700 dark:bg-sky-950/70"
+      class="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border-2 border-sky-400 bg-sky-50/90 p-3.5 shadow-sm dark:border-sky-700 dark:bg-sky-950/70"
     >
       <div class="flex items-center gap-3 min-w-0">
         <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500 text-white shadow-2xs">
@@ -510,17 +513,17 @@ async function handleCheckout(options = {}) {
     <!-- Feedback Message Notification -->
     <div
       v-if="orderFeedbackMsg"
-      class="flex items-center gap-2 rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-bold text-emerald-800 transition dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-800"
+      class="shrink-0 flex items-center gap-2 rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-bold text-emerald-800 transition dark:bg-emerald-950/60 dark:text-emerald-200 dark:border-emerald-800"
       data-testid="pos-order-feedback"
     >
       <span>{{ orderFeedbackMsg }}</span>
     </div>
     <div
-      class="grid gap-5 md:grid-cols-[1fr_340px] lg:grid-cols-[1fr_380px] xl:grid-cols-[1fr_420px] items-start"
+      class="grid gap-5 md:min-h-0 md:flex-1 md:grid-cols-[1fr_340px] lg:grid-cols-[1fr_380px] xl:grid-cols-[1fr_420px] md:overflow-hidden"
     >
-      <!-- Left Column: Product Catalog -->
-      <section class="min-w-0 space-y-3 sm:space-y-4">
-        <div class="space-y-3">
+      <!-- Left Column: Product Catalog (Independent scroll on md+) -->
+      <section class="min-w-0 space-y-3 sm:space-y-4 md:flex md:min-h-0 md:flex-col md:overflow-hidden">
+        <div class="shrink-0 space-y-3">
           <div class="flex items-start gap-2">
             <BaseInput
               class="min-w-0 flex-1"
@@ -619,54 +622,56 @@ async function handleCheckout(options = {}) {
           </div>
         </div>
 
-        <div
-          v-if="filteredProducts.length"
-          class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-4"
-          data-testid="pos-product-grid"
-        >
-          <ProductCard
-            v-for="product in filteredProducts"
-            :key="product.id"
-            :product="product"
-            @add="handleProductAdd"
-          />
-        </div>
-        <BaseCard v-else-if="syncPullStore.loading" class="py-12 text-center space-y-3">
+        <div class="md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1">
           <div
-            class="inline-flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary animate-spin"
+            v-if="filteredProducts.length"
+            class="grid grid-cols-2 gap-3 pb-2 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-4"
+            data-testid="pos-product-grid"
           >
-            <svg class="size-5" fill="none" viewBox="0 0 24 24">
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              ></circle>
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
-            </svg>
+            <ProductCard
+              v-for="product in filteredProducts"
+              :key="product.id"
+              :product="product"
+              @add="handleProductAdd"
+            />
           </div>
-          <p class="text-base font-semibold text-ink-primary">Memuat menu dari Cloud...</p>
-          <p class="text-xs text-ink-secondary">
-            Mengambil katalog produk &amp; kategori terbaru dari server...
-          </p>
-        </BaseCard>
-        <BaseCard v-else class="py-10 text-center">
-          <p class="text-base font-semibold text-ink-primary">Produk tidak ditemukan</p>
-          <p class="mt-2 text-sm text-ink-secondary">
-            Coba ganti kategori atau ubah kata kunci pencarian Anda.
-          </p>
-        </BaseCard>
+          <BaseCard v-else-if="syncPullStore.loading" class="py-12 text-center space-y-3">
+            <div
+              class="inline-flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary animate-spin"
+            >
+              <svg class="size-5" fill="none" viewBox="0 0 24 24">
+                <circle
+                  class="opacity-25"
+                  cx="12"
+                  cy="12"
+                  r="10"
+                  stroke="currentColor"
+                  stroke-width="4"
+                ></circle>
+                <path
+                  class="opacity-75"
+                  fill="currentColor"
+                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                ></path>
+              </svg>
+            </div>
+            <p class="text-base font-semibold text-ink-primary">Memuat menu dari Cloud...</p>
+            <p class="text-xs text-ink-secondary">
+              Mengambil katalog produk &amp; kategori terbaru dari server...
+            </p>
+          </BaseCard>
+          <BaseCard v-else class="py-10 text-center">
+            <p class="text-base font-semibold text-ink-primary">Produk tidak ditemukan</p>
+            <p class="mt-2 text-sm text-ink-secondary">
+              Coba ganti kategori atau ubah kata kunci pencarian Anda.
+            </p>
+          </BaseCard>
+        </div>
       </section>
 
-      <!-- Right Column: Cart Details (Sticky on the right side) -->
-      <section class="hidden min-w-0 space-y-4 md:block md:sticky md:top-4">
-        <BaseCard class="space-y-4 border border-zinc-200/70 bg-white/95 shadow-sm">
+      <!-- Right Column: Cart Details (Independent scroll on md+) -->
+      <section class="hidden min-w-0 space-y-4 pb-2 md:flex md:min-h-0 md:flex-col md:overflow-y-auto md:pr-1">
+        <BaseCard class="shrink-0 space-y-4 border border-zinc-200/70 bg-white/95 shadow-sm">
           <div class="flex items-center justify-between border-b border-zinc-100 pb-3">
             <div>
               <h2 class="text-base font-bold text-ink-primary">Keranjang</h2>
@@ -681,7 +686,7 @@ async function handleCheckout(options = {}) {
 
           <div
             v-if="items.length"
-            class="no-scrollbar max-h-[calc(100vh-340px)] space-y-3 overflow-y-auto pr-1"
+            class="space-y-3"
           >
             <CartItem
               v-for="item in items"

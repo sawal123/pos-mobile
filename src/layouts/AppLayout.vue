@@ -281,7 +281,8 @@ onUnmounted(() => {
         <main
           ref="mainContentRef"
           data-testid="app-pull-to-refresh"
-          class="relative w-full min-w-0 flex-1 px-4 pb-28 pt-4 md:px-6 md:pb-6 md:overflow-y-auto print:p-0 print:overflow-visible"
+          class="relative w-full min-w-0 flex-1 px-4 pb-28 pt-4 md:px-6 md:pb-6 print:p-0 print:overflow-visible"
+          :class="route.name === 'pos' ? 'md:overflow-hidden' : 'md:overflow-y-auto'"
         >
           <!-- Pull to refresh spinner indicator -->
           <div
@@ -300,13 +301,14 @@ onUnmounted(() => {
           <div
             data-testid="app-pull-content"
             class="min-h-full"
-            :class="
+            :class="[
+              route.name === 'pos' ? 'md:h-full' : '',
               isDragging || isRefreshing || indicatorOffset > 0
                 ? isDragging || isRefreshing
                   ? 'transition-transform duration-150'
                   : 'transition-transform duration-300'
-                : ''
-            "
+                : '',
+            ]"
             :style="
               indicatorOffset > 0 ? { transform: `translateY(${indicatorOffset}px)` } : undefined
             "
