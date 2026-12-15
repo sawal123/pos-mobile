@@ -14,6 +14,7 @@ import { useProductStore } from '@/stores/productStore'
 import { useSyncPushStore } from '@/stores/syncPushStore'
 import { useTransactionStore } from '@/stores/transactionStore'
 import { resolveTransactionCustomer } from '@/utils/customerDisplay'
+import { canMergeOrAddOrder } from '@/utils/orderMerge'
 import { formatCurrency, formatDateTime } from '@/utils/formatters'
 
 const route = useRoute()
@@ -198,11 +199,7 @@ const currentOrderStatus = computed(() => {
 
 const isUnpaidTransaction = computed(() => paymentBadge.value.label === 'Belum Lunas')
 
-const canEditItems = computed(() => {
-  if (!transaction.value) return false
-  const os = currentOrderStatus.value
-  return (os === 'Proses' || isUnpaidTransaction.value) && os !== 'Batal'
-})
+const canEditItems = computed(() => canMergeOrAddOrder(transaction.value))
 
 // === MODAL EDIT MENU / ITEM PESANAN ===
 const showEditItemsModal = ref(false)

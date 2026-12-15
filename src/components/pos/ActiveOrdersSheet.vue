@@ -12,6 +12,7 @@ import { usePaymentMethodStore } from '@/stores/paymentMethodStore'
 import { useSyncPushStore } from '@/stores/syncPushStore'
 import { useTransactionStore } from '@/stores/transactionStore'
 import { resolveTransactionCustomer } from '@/utils/customerDisplay'
+import { canMergeOrAddOrder } from '@/utils/orderMerge'
 import { formatCurrency, formatDateTime } from '@/utils/formatters'
 
 const props = defineProps({
@@ -362,9 +363,9 @@ function viewAllTransactions() {
 
             <!-- Action Buttons -->
             <div class="flex flex-wrap items-center justify-end gap-1.5">
-              <!-- Tombol Tambah Pesanan Langsung di Kasir -->
+              <!-- Tombol Tambah Pesanan Langsung di Kasir (hanya untuk yang Belum Lunas) -->
               <button
-                v-if="order.orderStatus === 'Proses' || order.paymentStatus === 'unpaid' || order.status === 'unpaid'"
+                v-if="canMergeOrAddOrder(order)"
                 type="button"
                 data-testid="btn-add-items-to-order"
                 title="Tambah pesanan untuk antrean ini di kasir"

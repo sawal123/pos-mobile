@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import BaseBadge from '@/components/base/BaseBadge.vue'
 import { useCustomerStore } from '@/stores/customerStore'
 import { resolveTransactionCustomer } from '@/utils/customerDisplay'
+import { canMergeOrAddOrder } from '@/utils/orderMerge'
 import { formatCurrency, formatDateTime } from '@/utils/formatters'
 
 const router = useRouter()
@@ -22,11 +23,7 @@ const props = defineProps({
   },
 })
 
-const canAddOrder = computed(() => {
-  const os = String(props.transaction.orderStatus ?? props.transaction.order_status ?? '').toLowerCase()
-  const ps = String(props.transaction.paymentStatus ?? props.transaction.payment_status ?? props.transaction.status ?? '').toLowerCase()
-  return os === 'proses' || os === 'diproses' || ps === 'unpaid' || ps === 'pending' || ps === 'tempo' || ps === 'belum lunas'
-})
+const canAddOrder = computed(() => canMergeOrAddOrder(props.transaction))
 
 function goToAddInPos() {
   if (router) {

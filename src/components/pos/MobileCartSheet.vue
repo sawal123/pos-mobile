@@ -13,6 +13,7 @@ import { useBusinessStore } from '@/stores/businessStore'
 import { useTableStore } from '@/stores/tableStore'
 import { useTransactionStore } from '@/stores/transactionStore'
 import { resolveTransactionCustomer } from '@/utils/customerDisplay'
+import { canMergeOrAddOrder } from '@/utils/orderMerge'
 import { formatCurrency } from '@/utils/formatters'
 
 const props = defineProps({
@@ -53,14 +54,7 @@ const isTableManagementEnabled = computed(() => {
 const availableTables = computed(() => tableStore.availableTables || [])
 
 const inProcessOrders = computed(() => {
-  return (transactionStore?.items || []).filter((it) => {
-    if (it.orderStatus === 'Batal') return false
-    return (
-      it.orderStatus === 'Proses' ||
-      it.paymentStatus === 'unpaid' ||
-      it.status === 'unpaid'
-    )
-  })
+  return (transactionStore?.items || []).filter((it) => canMergeOrAddOrder(it))
 })
 
 function onTableSelect(val) {

@@ -133,7 +133,7 @@ describe('Fitur Tambah Pesanan pada Pesanan Berstatus Proses di Kasir', () => {
   })
 
   describe('2. ActiveOrdersSheet - Tombol Tambah Pesanan', () => {
-    it('menampilkan tombol "+ Tambah Pesanan" pada pesanan berstatus Proses atau Belum Lunas', async () => {
+    it('menampilkan tombol "+ Tambah Pesanan" hanya pada pesanan Belum Lunas (termasuk Siap) dan menyembunyikan untuk Lunas', async () => {
       const transactionStore = useTransactionStore()
       transactionStore.items = [
         {
@@ -162,12 +162,12 @@ describe('Fitur Tambah Pesanan pada Pesanan Berstatus Proses di Kasir', () => {
       })
 
       const addButtons = wrapper.findAll('[data-testid="btn-add-items-to-order"]')
-      expect(addButtons.length).toBe(2)
+      expect(addButtons.length).toBe(1)
 
-      // Klik tombol tambah pesanan pada transaksi pertama
+      // Klik tombol tambah pesanan pada transaksi Belum Lunas (Siap)
       await addButtons[0].trigger('click')
       expect(wrapper.emitted('add-to-order')).toBeTruthy()
-      expect(wrapper.emitted('add-to-order')[0][0].id).toBe('tx-proses')
+      expect(wrapper.emitted('add-to-order')[0][0].id).toBe('tx-unpaid')
       expect(wrapper.emitted('close')).toBeTruthy()
     })
   })
@@ -295,9 +295,17 @@ describe('Fitur Tambah Pesanan pada Pesanan Berstatus Proses di Kasir', () => {
 
       transactionStore.items = [
         {
+          id: 'tx-paid',
+          invoiceNumber: 'INV-PAID-1',
+          orderStatus: 'Siap',
+          paymentStatus: 'paid',
+          items: [{ id: 'p-9', name: 'Kopi Lunas', price: 15000, qty: 1 }],
+        },
+        {
           id: 'tx-active',
           invoiceNumber: 'INV-ACT-1',
-          orderStatus: 'Proses',
+          orderStatus: 'Siap',
+          paymentStatus: 'unpaid',
           tableNumber: 'Meja 02',
           items: [{ id: 'p-1', name: 'Teh Hangat', price: 4000, qty: 1 }],
         },
@@ -323,6 +331,7 @@ describe('Fitur Tambah Pesanan pada Pesanan Berstatus Proses di Kasir', () => {
       await triggerBtn.trigger('click')
       await wrapper.vm.$nextTick()
 
+      expect(document.body.querySelector('[data-testid="attach-order-option-tx-paid"]')).toBeNull()
       const optionBtn = document.body.querySelector('[data-testid="attach-order-option-tx-active"]')
       expect(optionBtn).not.toBeNull()
       optionBtn.click()
