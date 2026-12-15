@@ -557,17 +557,18 @@ async function copyInvoiceNumber() {
 
     <!-- Top Navigation Bar -->
     <div class="flex items-center justify-between gap-3">
-      <BaseButton
-        variant="ghost"
-        size="sm"
-        class="gap-1.5 text-ink-secondary hover:text-ink-primary -ml-2"
+      <button
+        type="button"
+        aria-label="Kembali"
+        title="Kembali"
+        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-zinc-200"
         @click="router.push('/transactions')"
       >
-        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <span class="sr-only">Kembali</span>
+        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
         </svg>
-        <span>Kembali</span>
-      </BaseButton>
+      </button>
 
       <BaseButton
         v-if="transaction"

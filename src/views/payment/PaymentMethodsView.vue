@@ -178,20 +178,26 @@ function getTypeBadgeClass(type) {
     <div class="mx-auto max-w-4xl space-y-6">
       <!-- Top Navigation & Action -->
       <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+        <div class="flex items-start gap-3">
           <button
             type="button"
-            class="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold text-primary transition hover:underline cursor-pointer"
+            aria-label="Kembali ke Pengaturan"
+            title="Kembali ke Pengaturan"
+            class="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-zinc-200"
             data-testid="btn-back-settings"
             @click="router.push({ name: 'settings' })"
           >
-            <AppIcon name="arrow-left" class="h-3.5 w-3.5" />
-            <span>Kembali ke Pengaturan</span>
+            <span class="sr-only">Kembali ke Pengaturan</span>
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
           </button>
-          <h1 class="text-2xl font-bold tracking-tight text-ink-primary">Master Metode Pembayaran</h1>
-          <p class="text-xs text-ink-secondary">
-            Kelola metode bayar aktif di kasir POS dan informasi rekening tujuan
-          </p>
+          <div>
+            <h1 class="text-2xl font-bold tracking-tight text-ink-primary">Master Metode Pembayaran</h1>
+            <p class="text-xs text-ink-secondary">
+              Kelola metode bayar aktif di kasir POS dan informasi rekening tujuan
+            </p>
+          </div>
         </div>
 
         <BaseButton

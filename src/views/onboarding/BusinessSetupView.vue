@@ -130,12 +130,16 @@ function saveBusinessProfile() {
           <button
             id="business-setup-back-btn"
             type="button"
+            aria-label="Kembali ke pilihan awal"
+            title="Kembali ke pilihan awal"
             data-testid="business-setup-back"
-            class="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary hover:text-ink-primary"
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-zinc-200"
             @click="router.push({ name: 'welcome' })"
           >
-            <AppIcon name="chevron-left" class="size-3.5" />
-            <span>Kembali ke pilihan awal</span>
+            <span class="sr-only">Kembali ke pilihan awal</span>
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
           </button>
         </div>
 
