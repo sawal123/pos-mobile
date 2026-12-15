@@ -337,8 +337,8 @@ function handleDirectInput(event) {
             >
               {{
                 isModalQueryPhone
-                  ? `Gunakan Nomor Tanpa Member (${trimmedModalQuery})`
-                  : `Gunakan Nama Tamu: "${trimmedModalQuery}"`
+                  ? 'Gunakan Nomor Tanpa Member'
+                  : 'Gunakan sebagai Nama Tamu'
               }}
             </button>
 
