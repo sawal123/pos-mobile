@@ -27,6 +27,14 @@ export async function resolvePersistenceAdapter({
   createSQLite,
 } = {}) {
   if (!isNativePlatform) {
+    const isBrowserRuntime =
+      typeof window !== 'undefined' &&
+      typeof window.localStorage !== 'undefined' &&
+      !import.meta.env?.VITEST &&
+      import.meta.env?.MODE !== 'test'
+    if (createMemory === createMemoryAdapter && isBrowserRuntime) {
+      return createMemory({ storageKey: 'netkasir_web_db_v1' })
+    }
     return createMemory()
   }
 

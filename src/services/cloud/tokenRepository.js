@@ -74,9 +74,58 @@ const nativeStore = {
   },
 }
 
+const WEB_SESSION_TOKEN_KEY = 'netkasir_web_session_token'
+const WEB_SESSION_INSTALL_KEY = 'netkasir_web_install_marker'
+
+/**
+ * Browser sessionStorage fallback for web preview (survives F5 refresh in the
+ * same tab and clears automatically when the tab is closed).
+ * Never used on native Android/iOS or during Vitest unit tests.
+ */
+const webSessionStore = {
+  async save(token, key = TOKEN_KEY) {
+    const storageKey = key === INSTALL_MARKER_KEY ? WEB_SESSION_INSTALL_KEY : WEB_SESSION_TOKEN_KEY
+    try {
+      window.sessionStorage.setItem(storageKey, String(token))
+    } catch {
+      // Fallback to in-memory if storage is blocked
+    }
+    await inMemoryStore.save(token, key)
+  },
+  async get(key = TOKEN_KEY) {
+    const storageKey = key === INSTALL_MARKER_KEY ? WEB_SESSION_INSTALL_KEY : WEB_SESSION_TOKEN_KEY
+    try {
+      const stored = window.sessionStorage.getItem(storageKey)
+      if (stored) return stored
+    } catch {
+      // Ignore storage access errors
+    }
+    return inMemoryStore.get(key)
+  },
+  async remove(key = TOKEN_KEY) {
+    const storageKey = key === INSTALL_MARKER_KEY ? WEB_SESSION_INSTALL_KEY : WEB_SESSION_TOKEN_KEY
+    try {
+      window.sessionStorage.removeItem(storageKey)
+    } catch {
+      // Ignore storage access errors
+    }
+    await inMemoryStore.remove(key)
+  },
+}
+
 function resolveStore() {
   if (Capacitor.isNativePlatform()) {
     return nativeStore
+  }
+
+  const isBrowserRuntime =
+    typeof window !== 'undefined' &&
+    typeof window.sessionStorage !== 'undefined' &&
+    !import.meta.env?.VITEST &&
+    import.meta.env?.MODE !== 'test'
+
+  if (isBrowserRuntime) {
+    return webSessionStore
   }
 
   return inMemoryStore

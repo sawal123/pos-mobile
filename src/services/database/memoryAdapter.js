@@ -14,8 +14,8 @@ function cloneValue(value) {
   return JSON.parse(JSON.stringify(value))
 }
 
-export function createMemoryAdapter() {
-  const state = {
+export function createMemoryAdapter({ storageKey = null } = {}) {
+  const defaultState = {
     initialized: false,
     schemaVersion: 0,
     business: null,
@@ -54,7 +54,49 @@ export function createMemoryAdapter() {
     cloudInitializationJournal: null,
   }
 
-  return {
+  let persisted = null
+  if (storageKey && typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const raw = window.localStorage.getItem(storageKey)
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        if (parsed && typeof parsed === 'object') {
+          persisted = parsed
+        }
+      }
+    } catch {
+      // Ignore corrupted web preview storage
+    }
+  }
+
+  const state = persisted ? { ...defaultState, ...persisted } : defaultState
+
+  let persistTimer = null
+  function flushPersistState() {
+    if (!storageKey || typeof window === 'undefined' || !window.localStorage) return
+    if (persistTimer !== null) {
+      clearTimeout(persistTimer)
+      persistTimer = null
+    }
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(state))
+    } catch {
+      // Ignore storage quota errors in web preview
+    }
+  }
+
+  function persistState() {
+    if (!storageKey || typeof window === 'undefined' || !window.localStorage) return
+    if (persistTimer !== null) return
+    persistTimer = setTimeout(flushPersistState, 50)
+  }
+
+  if (storageKey && typeof window !== 'undefined') {
+    window.addEventListener('beforeunload', flushPersistState)
+    window.addEventListener('pagehide', flushPersistState)
+  }
+
+  const adapter = {
     name: 'memory',
     async initialize() {
       await applyMigrations(
@@ -589,4 +631,33 @@ export function createMemoryAdapter() {
     },
     async close() {},
   }
+
+  if (!storageKey) {
+    return adapter
+  }
+
+  const READ_ONLY_PREFIXES = ['get', 'load', 'is', 'list', 'find', 'count', 'has', 'close']
+  return new Proxy(adapter, {
+    get(target, prop, receiver) {
+      const value = Reflect.get(target, prop, receiver)
+      if (typeof value !== 'function' || typeof prop !== 'string') {
+        return value
+      }
+      const isReadOnly = READ_ONLY_PREFIXES.some((prefix) => prop.startsWith(prefix))
+      if (isReadOnly) {
+        return value
+      }
+      return (...args) => {
+        const result = value.apply(target, args)
+        if (result && typeof result.then === 'function') {
+          return result.then((resolved) => {
+            persistState()
+            return resolved
+          })
+        }
+        persistState()
+        return result
+      }
+    },
+  })
 }
