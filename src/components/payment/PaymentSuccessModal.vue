@@ -15,8 +15,9 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['new-transaction', 'complete-ready', 'view-receipt', 'view-transactions'])
+const emit = defineEmits(['new-transaction', 'complete-ready', 'print-receipt', 'view-receipt', 'view-transactions'])
 
+const isTestEnv = Boolean(import.meta.env?.VITEST || import.meta.env?.MODE === 'test')
 const pendingAction = ref(null)
 
 watch(
@@ -45,6 +46,17 @@ function handleNewTransaction() {
   emit('new-transaction')
   setTimeout(() => {
     if (pendingAction.value === 'process') {
+      pendingAction.value = null
+    }
+  }, 1000)
+}
+
+function handlePrintReceipt() {
+  if (pendingAction.value === 'print') return
+  pendingAction.value = 'print'
+  emit('print-receipt')
+  setTimeout(() => {
+    if (pendingAction.value === 'print') {
       pendingAction.value = null
     }
   }, 1000)
@@ -91,12 +103,13 @@ const happenedAt = computed(() => props.summary?.paidAt || props.summary?.create
 </script>
 
 <template>
-  <div
-    v-if="open && summary"
-    class="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] backdrop-blur-xs sm:items-center"
-    data-testid="payment-success-modal"
-  >
-    <div class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl">
+  <Teleport to="body" :disabled="isTestEnv">
+    <div
+      v-if="open && summary"
+      class="fixed inset-0 z-[9999] m-0 flex items-end justify-center bg-black/50 p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] backdrop-blur-xs sm:items-center"
+      data-testid="payment-success-modal"
+    >
+      <div class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl dark:bg-[#161B2A]">
       <!-- Header -->
       <div class="flex flex-col items-center text-center">
         <div
@@ -121,11 +134,22 @@ const happenedAt = computed(() => props.summary?.paidAt || props.summary?.create
       </div>
 
       <!-- Summary -->
-      <dl class="mt-5 space-y-2 rounded-2xl border border-zinc-100 bg-zinc-50/80 p-4 text-sm">
+      <dl class="mt-5 space-y-2 rounded-2xl border border-zinc-100 bg-zinc-50/80 p-4 text-sm dark:border-slate-800 dark:bg-slate-900/50">
         <div class="flex items-center justify-between gap-3">
-          <dt class="text-ink-secondary">Nomor Invoice</dt>
-          <dd class="truncate font-semibold text-ink-primary" data-testid="success-invoice">
+          <dt class="text-ink-secondary shrink-0">Nomor Invoice</dt>
+          <dd class="truncate font-mono text-xs font-semibold text-ink-primary" data-testid="success-invoice">
             {{ summary.invoiceNumber || '-' }}
+          </dd>
+        </div>
+        <div class="flex items-start justify-between gap-3">
+          <dt class="text-ink-secondary shrink-0">Pelanggan</dt>
+          <dd class="min-w-0 text-right" data-testid="success-customer">
+            <p class="truncate font-semibold text-ink-primary">
+              {{ summary.customerName || 'Walk-in Customer' }}
+            </p>
+            <p v-if="summary.customerPhone" class="truncate font-mono text-xs text-ink-secondary">
+              {{ summary.customerPhone }}
+            </p>
           </dd>
         </div>
         <div class="flex items-center justify-between gap-3">
@@ -204,22 +228,32 @@ const happenedAt = computed(() => props.summary?.paidAt || props.summary?.create
         <div class="grid grid-cols-2 gap-2 pt-0.5">
           <BaseButton
             variant="secondary"
+            class="gap-1.5"
+            :loading="pendingAction === 'print'"
+            data-testid="success-print-receipt"
+            @click="handlePrintReceipt"
+          >
+            <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+            <span>Struk</span>
+          </BaseButton>
+          <BaseButton
+            variant="secondary"
+            class="gap-1.5"
             :loading="pendingAction === 'receipt'"
             data-testid="success-view-receipt"
             @click="handleViewReceipt"
           >
-            <span class="sr-only">Lihat </span>Struk
-          </BaseButton>
-          <BaseButton
-            variant="secondary"
-            :loading="pendingAction === 'transactions'"
-            data-testid="success-view-transactions"
-            @click="handleViewTransactions"
-          >
-            <span>Antrean Pesanan</span>
+            <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>
+            <span>Preview</span>
           </BaseButton>
         </div>
       </div>
     </div>
-  </div>
+    </div>
+  </Teleport>
 </template>

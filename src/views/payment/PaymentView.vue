@@ -479,9 +479,19 @@ async function completePayment() {
 
     // Success is recorded ONLY after the durable commit resolved. The summary is
     // taken from the committed transaction — never from the cart being cleared.
+    const committedCustomerName =
+      transaction.customer ||
+      transaction.customerSnapshot?.name ||
+      'Walk-in Customer'
+    const rawCommittedPhone = String(transaction.customerSnapshot?.phone || '').trim()
+    const committedCustomerPhone =
+      rawCommittedPhone && rawCommittedPhone !== committedCustomerName ? rawCommittedPhone : ''
+
     successSummary.value = {
       id: transaction.id,
       invoiceNumber: transaction.invoiceNumber,
+      customerName: committedCustomerName,
+      customerPhone: committedCustomerPhone,
       total: transaction.total,
       discount: transaction.discount ?? 0,
       paymentMethod: transaction.paymentMethod,
@@ -553,6 +563,24 @@ async function handleCompleteReady() {
     await router.replace('/pos')
   } catch (err) {
     console.error('Failed to update order status to ready:', err)
+  } finally {
+    successSummary.value = null
+  }
+}
+
+async function handlePrintReceipt() {
+  const id = successSummary.value?.id || transactionStore.lastTransaction?.id
+  if (!id) {
+    try {
+      await router.replace('/pos')
+    } finally {
+      successSummary.value = null
+    }
+    return
+  }
+
+  try {
+    await router.replace({ path: `/transactions/${id}/receipt`, query: { autoprint: '1' } })
   } finally {
     successSummary.value = null
   }
@@ -672,8 +700,46 @@ async function goToTransactions() {
 
     <!-- Right Column: Order Summary & Checkout -->
     <section class="space-y-4 md:sticky md:top-4">
-      <BaseCard class="space-y-4 border border-zinc-200/70 p-4 shadow-sm">
+      <BaseCard class="space-y-3.5 border border-zinc-200/70 p-4 shadow-sm">
         <h3 class="text-base font-bold text-ink-primary">Ringkasan Pembayaran</h3>
+
+        <!-- Info Pesanan: Nomor Invoice (jika ada) & Pelanggan -->
+        <div class="space-y-2 rounded-2xl border border-zinc-100 bg-zinc-50/80 px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-900/50">
+          <div
+            v-if="cartStore.editingTransactionInvoice"
+            class="flex items-center justify-between gap-2"
+          >
+            <span class="shrink-0 text-ink-secondary">Nomor Invoice</span>
+            <span class="truncate font-mono font-bold text-ink-primary dark:text-white">
+              {{ cartStore.editingTransactionInvoice }}
+            </span>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="shrink-0 text-ink-secondary">Pelanggan</span>
+            <span
+              class="truncate font-semibold text-ink-primary dark:text-white max-w-[200px]"
+              data-testid="selected-customer-label"
+            >
+              {{ currentCustomerDisplay }}
+            </span>
+          </div>
+          <div v-if="currentCustomerPhone" class="flex items-center justify-between gap-2">
+            <span class="shrink-0 text-ink-secondary">No. HP</span>
+            <span
+              class="truncate font-mono font-medium text-ink-secondary max-w-[200px]"
+              data-testid="summary-customer-phone"
+            >
+              {{ currentCustomerPhone }}
+            </span>
+          </div>
+          <div v-if="cartStore.tableNumber" class="flex items-center justify-between gap-2">
+            <span class="shrink-0 text-ink-secondary">Nomor Meja</span>
+            <span class="truncate font-semibold text-amber-700 dark:text-amber-400">
+              Meja {{ cartStore.tableNumber }}
+            </span>
+          </div>
+        </div>
+
         <CartSummary
           :subtotal="cartStore.subtotal"
           :discount="cartStore.discount"
@@ -688,24 +754,6 @@ async function goToTransactions() {
           @select-promo="showPromoModal = true"
           @remove-promo="handleRemovePaymentDiscount"
         />
-        <div class="flex items-start justify-between gap-2 border-t border-zinc-100 pt-2.5 text-xs text-ink-secondary dark:border-slate-800">
-          <span class="shrink-0">Pelanggan</span>
-          <div class="min-w-0 text-right">
-            <p
-              class="font-semibold text-ink-primary dark:text-white truncate max-w-[200px]"
-              data-testid="selected-customer-label"
-            >
-              {{ currentCustomerDisplay }}
-            </p>
-            <p
-              v-if="currentCustomerPhone"
-              class="text-[11px] font-mono text-ink-secondary truncate max-w-[200px]"
-              data-testid="summary-customer-phone"
-            >
-              {{ currentCustomerPhone }}
-            </p>
-          </div>
-        </div>
 
         <!-- Cash Details: Minimalist Summary + Edit Modal Trigger -->
         <div
@@ -753,11 +801,17 @@ async function goToTransactions() {
         <BaseButton
           block
           size="lg"
+          class="gap-2"
           :loading="isProcessing"
           :disabled="isSubmitDisabled"
           data-testid="desktop-submit-payment"
           @click="completePayment"
         >
+          <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="6" width="20" height="12" rx="2" />
+            <circle cx="12" cy="12" r="2.5" />
+            <path stroke-linecap="round" d="M6 10v4M18 10v4" />
+          </svg>
           <span>{{ submitButtonLabel }}<span class="sr-only"> (Selesaikan Pembayaran)</span></span>
         </BaseButton>
       </div>
@@ -789,11 +843,17 @@ async function goToTransactions() {
         </div>
         <BaseButton
           size="lg"
+          class="gap-2"
           :loading="isProcessing"
           :disabled="isSubmitDisabled"
           data-testid="mobile-submit-payment"
           @click="completePayment"
         >
+          <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="6" width="20" height="12" rx="2" />
+            <circle cx="12" cy="12" r="2.5" />
+            <path stroke-linecap="round" d="M6 10v4M18 10v4" />
+          </svg>
           <span>{{ submitButtonLabel }}<span class="sr-only"> (Selesaikan Pembayaran)</span></span>
         </BaseButton>
       </div>
@@ -830,6 +890,7 @@ async function goToTransactions() {
       :summary="successSummary"
       @new-transaction="goToNewTransaction"
       @complete-ready="handleCompleteReady"
+      @print-receipt="handlePrintReceipt"
       @view-receipt="goToReceipt"
       @view-transactions="goToTransactions"
     />

@@ -199,8 +199,11 @@ async function ensureLogoRasterized() {
   }
 }
 
-onMounted(() => {
-  ensureLogoRasterized()
+onMounted(async () => {
+  await ensureLogoRasterized()
+  if (route.query.autoprint === '1' && transaction.value) {
+    await handlePrint()
+  }
 })
 
 async function handlePrint() {
