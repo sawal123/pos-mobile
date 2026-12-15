@@ -1273,6 +1273,11 @@ export function createSyncPullService({
     allRecords.sort((a, b) => a.sync_sequence - b.sync_sequence)
 
     // ── 8. Build prospective next state and check conflicts ──────────────────
+    // Reload durable identity registry from adapter so any cache clear (e.g. "Muat Ulang dari Cloud")
+    // cannot leave stale in-memory category/product bindings behind.
+    if (activeRegistry?.isDurable && typeof activeRegistry.reload === 'function') {
+      await activeRegistry.reload()
+    }
 
     // Helper to scan for conflicts against all pending outbox mutations
     async function checkForPendingConflicts(records) {

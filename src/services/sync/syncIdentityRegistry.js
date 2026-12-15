@@ -361,6 +361,14 @@ export function createSyncIdentityRegistry({ adapter = null, scheduler = null } 
     }
   }
 
+  async function reload() {
+    if (!isDurable) return
+    map = {}
+    reverseMap.clear()
+    isLoaded = false
+    await ensureLoaded()
+  }
+
   return {
     resolveSyncId,
     peekSyncId,
@@ -369,6 +377,7 @@ export function createSyncIdentityRegistry({ adapter = null, scheduler = null } 
     rebindSyncId,
     bindMany,
     ensureLoaded,
+    reload,
     getMap: () => ({ ...map }),
     isDurable,
   }
