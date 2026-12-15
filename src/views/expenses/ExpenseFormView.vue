@@ -31,7 +31,7 @@ const existingExpense = computed(() => (
   isEditMode.value ? expenseStore.getExpenseById(route.params.id) : null
 ))
 
-const QUICK_AMOUNTS = [10000, 20000, 50000, 100000, 200000, 500000]
+const QUICK_AMOUNTS = [10000, 20000, 50000, 100000]
 
 const TITLE_SUGGESTIONS_BY_CATEGORY = {
   Operasional: ['Listrik & Air', 'Plastik & Kemasan', 'Kebersihan Toko', 'Internet / WiFi'],
@@ -325,12 +325,12 @@ watch(
             <p class="mb-1.5 text-[11px] font-medium text-ink-secondary">
               Tambah cepat nominal:
             </p>
-            <div class="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <button
                 v-for="amt in QUICK_AMOUNTS"
                 :key="amt"
                 type="button"
-                class="rounded-xl border border-zinc-200/90 bg-zinc-50/80 px-2 py-2 text-[11px] font-bold tabular-nums text-zinc-700 transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary active:scale-95 cursor-pointer dark:border-slate-700/70 dark:bg-[#121726] dark:text-slate-200 dark:hover:border-indigo-400/50 dark:hover:bg-indigo-500/15 dark:hover:text-indigo-200"
+                class="whitespace-nowrap rounded-xl border border-zinc-200/90 bg-zinc-50/80 px-2.5 py-2 text-xs font-bold tabular-nums text-zinc-700 transition hover:border-primary/40 hover:bg-primary/5 hover:text-primary active:scale-95 cursor-pointer dark:border-slate-700/70 dark:bg-[#121726] dark:text-slate-200 dark:hover:border-indigo-400/50 dark:hover:bg-indigo-500/15 dark:hover:text-indigo-200"
                 @click="selectQuickAmount(amt)"
               >
                 +{{ formatCurrency(amt) }}
