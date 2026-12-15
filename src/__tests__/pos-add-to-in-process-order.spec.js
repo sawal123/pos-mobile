@@ -312,15 +312,21 @@ describe('Fitur Tambah Pesanan pada Pesanan Berstatus Proses di Kasir', () => {
           disabled: false,
         },
         global: { plugins: [pinia, router] },
+        attachTo: document.body,
       })
 
-      // Ketika belum mode edit, dropdown gabung pesanan harus ada
+      // Ketika belum mode edit, tombol modal gabung pesanan harus ada
       const attachSection = wrapper.find('[data-testid="attach-to-order-section"]')
       expect(attachSection.exists()).toBe(true)
 
-      const select = wrapper.find('[data-testid="select-attach-to-active-order"]')
-      await select.setValue('tx-active')
-      await select.trigger('change')
+      const triggerBtn = wrapper.find('[data-testid="select-attach-to-active-order"]')
+      await triggerBtn.trigger('click')
+      await wrapper.vm.$nextTick()
+
+      const optionBtn = document.body.querySelector('[data-testid="attach-order-option-tx-active"]')
+      expect(optionBtn).not.toBeNull()
+      optionBtn.click()
+      await wrapper.vm.$nextTick()
 
       // CartStore sekarang beralih ke mode edit untuk tx-active
       expect(cartStore.isEditingOrder).toBe(true)

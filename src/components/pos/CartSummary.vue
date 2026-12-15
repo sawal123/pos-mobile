@@ -1,7 +1,8 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseCard from '@/components/base/BaseCard.vue'
+import AttachOrderModal from '@/components/pos/AttachOrderModal.vue'
 import { formatCurrency } from '@/utils/formatters'
 import { useBusinessStore } from '@/stores/businessStore'
 import { useCartStore } from '@/stores/cartStore'
@@ -121,12 +122,11 @@ function onTableSelect(val) {
   }
 }
 
-function onAttachToOrderSelect(orderId) {
-  if (!orderId || !cartStore) return
-  const found = inProcessOrders.value.find((it) => String(it.id) === String(orderId))
-  if (found) {
-    cartStore.attachToActiveOrder(found)
-  }
+const showAttachOrderModal = ref(false)
+
+function onAttachOrderSelected(order) {
+  if (!order || !cartStore) return
+  cartStore.attachToActiveOrder(order)
 }
 </script>
 
@@ -159,34 +159,37 @@ function onAttachToOrderSelect(orderId) {
       </button>
     </div>
 
-    <!-- Attach to Active In-Process Order Dropdown (if not editing yet) -->
+    <!-- Attach to Active In-Process Order Trigger (Modal) -->
     <div
       v-if="!cartStore?.isEditingOrder && inProcessOrders.length > 0 && (cartStore?.items || []).length > 0"
       class="space-y-1.5 rounded-xl border border-sky-200/80 bg-sky-50/70 p-2.5 text-xs dark:border-sky-800/60 dark:bg-sky-950/40"
       data-testid="attach-to-order-section"
     >
       <div class="flex items-center justify-between">
-        <label for="select-attach-order" class="font-semibold text-sky-900 dark:text-sky-200">
+        <span class="font-semibold text-sky-900 dark:text-sky-200">
           Tambah ke Pesanan Berjalan
-        </label>
+        </span>
         <span class="text-[10px] text-sky-700 dark:text-sky-400">Opsional</span>
       </div>
-      <select
-        id="select-attach-order"
+      <button
+        type="button"
         data-testid="select-attach-to-active-order"
-        class="w-full h-8.5 rounded-lg border border-sky-300 bg-white px-2 text-xs text-ink-primary outline-none focus:border-primary dark:border-sky-700 dark:bg-slate-900"
-        @change="onAttachToOrderSelect($event.target.value); $event.target.value = ''"
+        class="flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-sky-300 bg-white px-2.5 text-left text-xs font-medium text-ink-primary transition hover:border-sky-400 hover:bg-sky-50/40 active:scale-[0.99] cursor-pointer dark:border-sky-700 dark:bg-slate-900 dark:text-slate-100"
+        @click="showAttachOrderModal = true"
       >
-        <option value="">-- Pilih Pesanan (Gabungkan) --</option>
-        <option
-          v-for="order in inProcessOrders"
-          :key="order.id"
-          :value="order.id"
-        >
-          {{ order.invoiceNumber || order.id }} - {{ formatOrderOptionCustomer(order) }} {{ order.tableNumber ? `(Meja ${order.tableNumber})` : '' }}
-        </option>
-      </select>
+        <span class="truncate">Pilih Pesanan ({{ inProcessOrders.length }} aktif)</span>
+        <svg class="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+        </svg>
+      </button>
     </div>
+
+    <AttachOrderModal
+      :open="showAttachOrderModal"
+      :orders="inProcessOrders"
+      @close="showAttachOrderModal = false"
+      @select="onAttachOrderSelected"
+    />
     <!-- Table Management (Nomor Meja) -->
     <div
       v-if="isTableManagementEnabled"
