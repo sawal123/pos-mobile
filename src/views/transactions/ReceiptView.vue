@@ -24,6 +24,7 @@ import { usePrinterStore } from '@/stores/printerStore'
 import { useReceiptStore } from '@/stores/receiptStore'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
 import { useTransactionStore } from '@/stores/transactionStore'
+import { downloadReceiptImage } from '@/utils/receiptImageExport'
 
 const route = useRoute()
 const router = useRouter()
@@ -37,6 +38,7 @@ const transactionStore = useTransactionStore()
 const isFree = computed(() => !subscriptionStore.isPremium)
 
 const isPrinting = ref(false)
+const isDownloading = ref(false)
 const isOpeningDrawer = ref(false)
 const printFeedback = ref('')
 const printError = ref('')
@@ -46,6 +48,27 @@ const isVoided = computed(() => {
   const paymentStatus = String(transaction.value?.paymentStatus || '').toLowerCase()
   return status === 'cancelled' || status === 'batal' || paymentStatus === 'cancelled'
 })
+
+async function handleDownloadReceipt() {
+  if (isDownloading.value || !transaction.value) return
+  isDownloading.value = true
+  printError.value = ''
+  printFeedback.value = ''
+  try {
+    const res = await downloadReceiptImage({
+      transaction: transaction.value,
+      business: businessSnapshot.value,
+      receiptSettings: receiptStore.settings,
+    })
+    if (res?.ok) {
+      printFeedback.value = `Struk berhasil disimpan (${res.fileName}).`
+    }
+  } catch (err) {
+    printError.value = err?.message || 'Gagal mengunduh gambar struk.'
+  } finally {
+    isDownloading.value = false
+  }
+}
 
 async function handleOpenCashDrawer() {
   if (isOpeningDrawer.value || isPrinting.value) return
@@ -492,42 +515,71 @@ async function handlePrint() {
             </div>
           </div>
 
-          <!-- Primary Print Struk CTA Button -->
-          <BaseButton
-            block
-            size="lg"
-            class="gap-2 shadow-md shadow-primary/20"
-            :disabled="isPrinting"
-            data-testid="btn-print-receipt"
-            @click="handlePrint"
-          >
-            <svg
-              v-if="isPrinting"
-              class="h-4 w-4 animate-spin"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
+          <!-- Primary Print & Download Struk CTA Buttons -->
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <BaseButton
+              block
+              size="lg"
+              class="gap-2 shadow-md shadow-primary/20"
+              :disabled="isPrinting"
+              data-testid="btn-print-receipt"
+              @click="handlePrint"
             >
-              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3.5" />
-              <path class="opacity-80" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-            </svg>
-            <svg
-              v-else
-              class="h-5 w-5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
+              <svg
+                v-if="isPrinting"
+                class="h-4 w-4 animate-spin"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+              >
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3.5" />
+                <path class="opacity-80" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+              </svg>
+              <svg
+                v-else
+                class="h-5 w-5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="6 9 6 2 18 2 18 9" />
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                <rect x="6" y="14" width="12" height="8" />
+              </svg>
+              <span>{{ isPrinting ? 'Mencetak...' : 'Print' }}</span>
+            </BaseButton>
+
+            <BaseButton
+              block
+              variant="secondary"
+              size="lg"
+              class="gap-2"
+              :loading="isDownloading"
+              :disabled="isDownloading"
+              data-testid="btn-download-receipt"
+              @click="handleDownloadReceipt"
             >
-              <polyline points="6 9 6 2 18 2 18 9" />
-              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-              <rect x="6" y="14" width="12" height="8" />
-            </svg>
-            <span>{{ isPrinting ? 'Mencetak...' : 'Print' }}</span>
-          </BaseButton>
+              <svg
+                class="h-5 w-5 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>Download</span>
+            </BaseButton>
+          </div>
 
           <!-- Cash Drawer Quick Indicator & Manual Kick -->
           <div class="flex items-center justify-between border-t border-zinc-100 pt-2 text-xs print:hidden dark:border-slate-800">

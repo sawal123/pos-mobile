@@ -317,10 +317,21 @@ function payLater() {
           <BaseButton
             variant="primary"
             size="lg"
+            class="gap-1.5"
             data-testid="mobile-cart-checkout"
             @click="checkout"
           >
-            Bayar
+            <span>Lanjutkan</span>
+            <svg
+              class="h-4 w-4 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6l6 6-6 6" />
+            </svg>
           </BaseButton>
         </div>
         <p class="text-center text-[11px] text-ink-secondary">
