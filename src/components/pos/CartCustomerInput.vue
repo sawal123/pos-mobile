@@ -163,11 +163,16 @@ function handleDirectInput(event) {
       <button
         v-else
         type="button"
-        class="absolute inset-y-0 right-0 flex items-center justify-center rounded-r-xl px-3 text-xs font-semibold text-primary cursor-pointer"
+        aria-label="Cari pelanggan"
+        title="Cari pelanggan"
+        class="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-xl text-primary hover:text-primary-light transition cursor-pointer"
         data-testid="cart-open-customer-modal"
         @click="openModal"
       >
-        Cari
+        <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20 20l-3.5-3.5" />
+        </svg>
       </button>
     </div>
 

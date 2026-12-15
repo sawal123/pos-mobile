@@ -525,16 +525,31 @@ async function handleCheckout(options = {}) {
       <section class="min-w-0 space-y-3 sm:space-y-4 md:flex md:min-h-0 md:flex-col md:overflow-hidden">
         <div class="shrink-0 space-y-3">
           <div class="flex items-start gap-2">
-            <BaseInput
-              class="min-w-0 flex-1"
-              :model-value="searchQuery"
-              :placeholder="
-                isRetail ? 'Cari produk atau langsung scan barcode/SKU...' : 'Cari produk...'
-              "
-              aria-label="Cari produk"
-              @update:model-value="handleSearchUpdate"
-              @keydown.enter.prevent="handleSearchScanSubmit"
-            />
+            <div class="relative min-w-0 flex-1">
+              <BaseInput
+                class="w-full"
+                :model-value="searchQuery"
+                :placeholder="
+                  isRetail ? 'Cari produk atau langsung scan barcode/SKU...' : 'Cari produk...'
+                "
+                aria-label="Cari produk"
+                @update:model-value="handleSearchUpdate"
+                @keydown.enter.prevent="handleSearchScanSubmit"
+              />
+              <button
+                v-if="searchQuery"
+                type="button"
+                aria-label="Reset pencarian produk"
+                title="Reset pencarian"
+                data-testid="pos-search-reset"
+                class="absolute inset-y-0 right-2 my-auto flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-100 hover:text-ink-primary active:scale-95 cursor-pointer dark:hover:bg-slate-800 dark:hover:text-white"
+                @click="handleSearchUpdate('')"
+              >
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
 
             <!-- Active Orders Quick Access Pill Button -->
             <button

@@ -131,12 +131,10 @@ async function confirmPayment() {
         feedbackMsg.value = ''
       }, 3000)
 
-      if (businessStore.isCloudMode) {
-        try {
-          await syncPushStore.pushIfOnline?.()
-        } catch {
-          // Safe fallback
-        }
+      try {
+        await syncPushStore.pushIfOnline?.()
+      } catch {
+        // Safe fallback
       }
     } else {
       paymentError.value = result.error || 'Pelunasan gagal disimpan.'
@@ -198,12 +196,10 @@ async function markAsReady(order) {
       feedbackMsg.value = ''
     }, 2500)
 
-    if (businessStore.isCloudMode) {
-      try {
-        await syncPushStore.pushIfOnline?.()
-      } catch {
-        // Safe fallback
-      }
+    try {
+      await syncPushStore.pushIfOnline?.()
+    } catch {
+      // Safe fallback
     }
   }
 }
