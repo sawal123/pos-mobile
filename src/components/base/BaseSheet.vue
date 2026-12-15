@@ -180,9 +180,19 @@ function handleBackdropClose() {
       <div class="mx-auto mb-4 flex justify-center py-1 touch-none cursor-grab active:cursor-grabbing">
         <div class="h-1.5 w-14 rounded-full bg-zinc-200 dark:bg-slate-700" />
       </div>
-      <div class="mb-4 flex items-center justify-between">
-        <h3 class="text-lg font-semibold text-ink-primary">{{ title }}</h3>
-        <button class="text-sm text-ink-secondary" @click="handleBackdropClose">Tutup</button>
+      <div class="mb-4 flex items-center justify-between gap-3">
+        <h3 class="text-lg font-semibold text-ink-primary min-w-0 truncate">{{ title }}</h3>
+        <button
+          type="button"
+          aria-label="Tutup"
+          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-zinc-400 transition hover:bg-zinc-100 hover:text-ink-primary active:scale-95 cursor-pointer dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+          @click="handleBackdropClose"
+        >
+          <span class="sr-only">Tutup</span>
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
       </div>
       <slot />
     </div>

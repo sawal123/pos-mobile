@@ -24,10 +24,14 @@ defineEmits(['close'])
         <h3 class="text-base sm:text-lg font-bold text-ink-primary min-w-0 line-clamp-2 dark:text-white">{{ title }}</h3>
         <button
           type="button"
-          class="shrink-0 rounded-lg px-2 py-1 text-xs sm:text-sm font-semibold text-ink-secondary hover:bg-zinc-100 hover:text-ink-primary active:scale-95 transition cursor-pointer dark:hover:bg-slate-800 dark:hover:text-white"
+          aria-label="Tutup"
+          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-zinc-400 transition hover:bg-zinc-100 hover:text-ink-primary active:scale-95 cursor-pointer dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
           @click="$emit('close')"
         >
-          Tutup
+          <span class="sr-only">Tutup</span>
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
         </button>
       </div>
 
