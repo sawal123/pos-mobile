@@ -698,8 +698,16 @@ async function handleCheckout(options = {}) {
               @remove="cartStore.removeItem"
             />
           </div>
-          <div v-else class="py-8 text-center text-sm text-ink-secondary">
-            <p class="font-medium text-ink-primary">Belum ada item yang ditambahkan.</p>
+          <div
+            v-else
+            class="rounded-2xl border border-dashed border-zinc-200/90 bg-zinc-50/60 px-4 py-7 text-center text-sm text-ink-secondary dark:border-slate-700/70 dark:bg-slate-900/40"
+          >
+            <div
+              class="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary dark:bg-indigo-500/15 dark:text-indigo-300"
+            >
+              <AppIcon name="pos" class="h-5 w-5" />
+            </div>
+            <p class="font-semibold text-ink-primary">Belum ada item yang ditambahkan.</p>
             <p class="mt-1 text-xs text-ink-secondary">
               Pilih produk di sebelah kiri untuk menambahkan ke keranjang.
             </p>
