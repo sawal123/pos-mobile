@@ -67,12 +67,12 @@ function handleSelect(order) {
   <Teleport to="body">
     <div
       v-if="open"
-      class="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] backdrop-blur-xs"
+      class="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/60 p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] backdrop-blur-xs"
       data-testid="attach-order-modal"
       @click.self="emit('close')"
     >
       <div
-        class="flex max-h-[82dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-zinc-200/90 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#161B2A]"
+        class="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-zinc-200/90 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#161B2A]"
       >
         <!-- Header -->
         <div class="flex items-center justify-between border-b border-zinc-100 px-4 py-3.5 dark:border-slate-800">
