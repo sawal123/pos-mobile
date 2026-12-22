@@ -101,16 +101,24 @@ export const useSyncPushStore = defineStore('syncPush', () => {
         const verification = await cloudStore.ensureVerifiedContext()
 
         if (!verification.ok && verification.skipped !== true) {
+          const rawReason =
+            typeof verification.message === 'string' ? verification.message.trim() : ''
+          const detailReason =
+            rawReason && !rawReason.toLowerCase().startsWith('izin sinkronisasi')
+              ? rawReason
+              : null
           const unverified = {
             ok: false,
             code: 'SYNC_CAPABILITIES_UNVERIFIED',
             authorizationCode: verification.code ?? 'CONTEXT_REFRESH_FAILED',
-            message:
-              verification.message ??
-              'Izin sinkronisasi belum dapat diverifikasi ulang. Data lokal tetap aman dan menunggu koneksi.',
+            message: detailReason
+              ? `Izin sinkronisasi belum dapat diverifikasi ulang (${detailReason}). Data lokal tetap aman dan menunggu koneksi.`
+              : 'Izin sinkronisasi belum dapat diverifikasi ulang. Data lokal tetap aman dan menunggu koneksi.',
             error: {
               code: 'SYNC_CAPABILITIES_UNVERIFIED',
-              message: 'Izin sinkronisasi belum dapat diverifikasi ulang.',
+              message: detailReason
+                ? `Izin sinkronisasi belum dapat diverifikasi ulang (${detailReason}).`
+                : 'Izin sinkronisasi belum dapat diverifikasi ulang.',
             },
           }
           lastResult.value = unverified

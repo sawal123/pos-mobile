@@ -811,11 +811,19 @@ export function createSyncPushService({
 
         if (verification && verification.ok === false && verification.skipped !== true) {
           const remaining = await activeQueueService.countPending()
+          const rawReason =
+            typeof verification.message === 'string' ? verification.message.trim() : ''
+          const detailReason =
+            rawReason && !rawReason.toLowerCase().startsWith('izin sinkronisasi')
+              ? rawReason
+              : null
+          const fullMessage = detailReason
+            ? `Izin sinkronisasi belum dapat diverifikasi (${detailReason}). Data lokal tetap aman dan menunggu koneksi.`
+            : 'Izin sinkronisasi belum dapat diverifikasi secara online. Data lokal tetap aman dan menunggu koneksi.'
           return {
             ok: false,
             code: 'SYNC_CAPABILITIES_UNVERIFIED',
-            message:
-              'Izin sinkronisasi belum dapat diverifikasi secara online. Data lokal tetap aman dan menunggu koneksi.',
+            message: fullMessage,
             authorizationCode: verification.code ?? 'CONTEXT_REFRESH_FAILED',
             remaining,
             sentQueueIds: [],
@@ -827,7 +835,9 @@ export function createSyncPushService({
             warnings: [],
             error: {
               code: 'SYNC_CAPABILITIES_UNVERIFIED',
-              message: 'Izin sinkronisasi belum dapat diverifikasi secara online.',
+              message: detailReason
+                ? `Izin sinkronisasi belum dapat diverifikasi (${detailReason}).`
+                : 'Izin sinkronisasi belum dapat diverifikasi secara online.',
             },
           }
         }

@@ -331,6 +331,109 @@ const totalRevenue = computed(() => {
   )
 })
 
+function resolvePaymentSummaryKey(t) {
+  const payStatus = String(t.paymentStatus || t.payment_status || t.status || '').toLowerCase()
+  const method = String(t.paymentMethod || t.payment_method || t.method || '').toLowerCase()
+  const isUnpaid = payStatus === 'unpaid' || method === 'unpaid' || Boolean(t.pay_later || t.payLater)
+
+  if (isUnpaid) return 'unpaid'
+  if (method.includes('cash') || method.includes('tunai')) return 'cash'
+  if (method.includes('qris')) return 'qris'
+  if (
+    method.includes('transfer') ||
+    method.includes('bank') ||
+    method.includes('bca') ||
+    method.includes('mandiri') ||
+    method.includes('bri') ||
+    method.includes('bni')
+  ) {
+    return 'transfer'
+  }
+  if (
+    method.includes('card') ||
+    method.includes('kartu') ||
+    method.includes('debit') ||
+    method.includes('credit')
+  ) {
+    return 'card'
+  }
+  return 'other'
+}
+
+const PAYMENT_SUMMARY_META = [
+  {
+    key: 'cash',
+    label: 'Cash',
+    filterKey: 'cash',
+    iconBg: 'bg-emerald-500/12 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400',
+    activeRing: 'border-emerald-500 ring-2 ring-emerald-500/20',
+  },
+  {
+    key: 'qris',
+    label: 'QRIS',
+    filterKey: 'qris',
+    iconBg: 'bg-primary/12 text-primary dark:bg-indigo-500/20 dark:text-indigo-300',
+    activeRing: 'border-primary ring-2 ring-primary/20',
+  },
+  {
+    key: 'transfer',
+    label: 'Transfer',
+    filterKey: 'transfer',
+    iconBg: 'bg-sky-500/12 text-sky-600 dark:bg-sky-500/20 dark:text-sky-400',
+    activeRing: 'border-sky-500 ring-2 ring-sky-500/20',
+  },
+  {
+    key: 'card',
+    label: 'Kartu / Debit',
+    filterKey: 'card',
+    iconBg: 'bg-violet-500/12 text-violet-600 dark:bg-violet-500/20 dark:text-violet-400',
+    activeRing: 'border-violet-500 ring-2 ring-violet-500/20',
+  },
+  {
+    key: 'other',
+    label: 'Lainnya',
+    filterKey: null,
+    iconBg: 'bg-zinc-500/12 text-zinc-600 dark:bg-slate-700 dark:text-slate-300',
+    activeRing: 'border-zinc-400 ring-2 ring-zinc-400/20',
+  },
+  {
+    key: 'unpaid',
+    label: 'Belum Lunas',
+    filterKey: 'unpaid',
+    iconBg: 'bg-amber-500/15 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400',
+    activeRing: 'border-amber-500 ring-2 ring-amber-500/20',
+  },
+]
+
+const paymentMethodSummaries = computed(() => {
+  const buckets = new Map()
+  for (const tx of filteredTransactions.value) {
+    const key = resolvePaymentSummaryKey(tx)
+    const amount = Number(tx.total ?? tx.grandTotal ?? tx.grand_total) || 0
+    const prev = buckets.get(key) || { count: 0, total: 0 }
+    prev.count += 1
+    prev.total += amount
+    buckets.set(key, prev)
+  }
+
+  return PAYMENT_SUMMARY_META.filter((meta) => {
+    const entry = buckets.get(meta.key)
+    return Boolean(entry && entry.count > 0)
+  }).map((meta) => {
+    const entry = buckets.get(meta.key)
+    return {
+      ...meta,
+      count: entry.count,
+      total: entry.total,
+    }
+  })
+})
+
+function toggleSummaryPaymentFilter(card) {
+  if (!card?.filterKey) return
+  paymentFilter.value = paymentFilter.value === card.filterKey ? 'all' : card.filterKey
+}
+
 function resetAllFilters() {
   transactionStore.resetUiFilters()
 }
@@ -352,6 +455,73 @@ function resetAllFilters() {
           {{ formatCurrency(totalRevenue) }}
         </span>
       </div>
+    </div>
+
+    <!-- Payment Method Summary Cards (only rendered when count > 0) -->
+    <div
+      v-if="paymentMethodSummaries.length > 0"
+      data-testid="payment-method-summary-cards"
+      class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4"
+    >
+      <button
+        v-for="card in paymentMethodSummaries"
+        :key="card.key"
+        type="button"
+        :data-testid="`summary-card-${card.key}`"
+        class="flex flex-col justify-between gap-2 rounded-2xl border bg-white p-3 text-left shadow-xs transition active:scale-[0.98] dark:bg-[#171C2B]"
+        :class="[
+          card.filterKey ? 'cursor-pointer hover:border-primary/40' : 'cursor-default',
+          card.filterKey && paymentFilter === card.filterKey
+            ? card.activeRing
+            : 'border-zinc-200/80 dark:border-slate-700/60',
+        ]"
+        @click="toggleSummaryPaymentFilter(card)"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex min-w-0 items-center gap-2">
+            <span
+              class="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl"
+              :class="card.iconBg"
+              aria-hidden="true"
+            >
+              <!-- Cash -->
+              <svg v-if="card.key === 'cash'" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z" />
+              </svg>
+              <!-- QRIS -->
+              <svg v-else-if="card.key === 'qris'" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 14.25h1.5v1.5h-1.5v-1.5zm3.75 0h1.5v1.5h-1.5v-1.5zm-3.75 3.75h1.5v1.5h-1.5v-1.5zm3.75 0h1.5v1.5h-1.5v-1.5z" />
+              </svg>
+              <!-- Transfer -->
+              <svg v-else-if="card.key === 'transfer'" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+              </svg>
+              <!-- Card / Debit -->
+              <svg v-else-if="card.key === 'card'" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z" />
+              </svg>
+              <!-- Unpaid -->
+              <svg v-else-if="card.key === 'unpaid'" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <!-- Other -->
+              <svg v-else class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a2.25 2.25 0 00-2.25-2.25H15a3 3 0 11-6 0H5.25A2.25 2.25 0 003 12m18 0v6a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 18v-6m18 0V9M3 12V9m18 0a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 9m18 0V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v3" />
+              </svg>
+            </span>
+            <span class="truncate text-xs font-semibold text-ink-secondary dark:text-slate-300">
+              {{ card.label }}
+            </span>
+          </div>
+          <span class="shrink-0 rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-bold text-zinc-600 dark:bg-slate-800 dark:text-slate-300">
+            {{ card.count }} trx
+          </span>
+        </div>
+        <p class="truncate text-sm font-bold tabular-nums text-ink-primary dark:text-white sm:text-base">
+          {{ formatCurrency(card.total) }}
+        </p>
+      </button>
     </div>
 
     <!-- Search Input -->

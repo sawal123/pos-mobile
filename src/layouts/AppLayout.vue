@@ -187,31 +187,67 @@ watch(
   },
 )
 
-// Reconnect Auto-Push: ketika perangkat online kembali, dorong otomatis semua transaksi tertunda
+// Reconnect & Periodic Auto-Push: dorong otomatis transaksi tertunda saat online kembali
+// maupun berkala tiap 60 detik jika sebelumnya gagal karena server sempat down saat Wi-Fi tetap aktif.
 // Khusus untuk akun Paket Cloud (kasir tidak perlu menekan tombol apapun; tidak berlaku untuk mode Free)
+const PENDING_AUTO_PUSH_INTERVAL_MS = 60_000
+const MAX_AUTO_PUSH_BATCHES_PER_CYCLE = 5
+
 const layoutSyncStatusStore = getStoreSafe(useSyncStatusStore)
 const layoutSyncPushStore = getStoreSafe(useSyncPushStore)
 const layoutCloudStore = getStoreSafe(useCloudSessionStore)
+
+let periodicAutoPushTimer = null
+let periodicAutoPushRunning = false
+
+async function attemptPendingAutoPush() {
+  if (periodicAutoPushRunning) return
+  if (!layoutSyncPushStore || !layoutSyncStatusStore) return
+  if (layoutSyncStatusStore.online !== true) return
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+  if (layoutSyncPushStore.loading || syncProgressStore.isRunning) return
+
+  const isCloudAccount =
+    layoutCloudStore?.isLinked &&
+    (layoutCloudStore?.hasCloudAccess || layoutCloudStore?.isOperationalCloudAccess)
+  if (!isCloudAccount) return
+
+  periodicAutoPushRunning = true
+  try {
+    await layoutSyncPushStore.refreshPendingCount()
+    if ((layoutSyncPushStore.pendingCount || 0) <= 0) return
+
+    for (let batch = 0; batch < MAX_AUTO_PUSH_BATCHES_PER_CYCLE; batch += 1) {
+      if (layoutSyncStatusStore.online !== true) break
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') break
+
+      const result = await layoutSyncPushStore.pushNow()
+      if (!result || result.ok !== true) break
+
+      const remaining = Number(result.remaining ?? 0)
+      const progressed =
+        (Array.isArray(result.sentQueueIds) && result.sentQueueIds.length > 0) ||
+        (Array.isArray(result.removedQueueIds) && result.removedQueueIds.length > 0)
+
+      if (remaining <= 0 || !progressed) break
+    }
+
+    await layoutSyncStatusStore.refresh?.()
+  } catch {
+    // non-blocking: next cycle will retry safely
+  } finally {
+    periodicAutoPushRunning = false
+  }
+}
 
 if (layoutSyncStatusStore) {
   watch(
     () => layoutSyncStatusStore.online,
     (isOnline, wasOnline) => {
       if (isOnline && wasOnline === false) {
-        const isCloudAccount =
-          layoutCloudStore?.isLinked &&
-          (layoutCloudStore?.hasCloudAccess || layoutCloudStore?.isOperationalCloudAccess)
-        if (isCloudAccount && layoutSyncPushStore) {
-          void layoutSyncPushStore.refreshPendingCount().then(() => {
-            if ((layoutSyncPushStore.pendingCount || 0) > 0) {
-              void layoutSyncPushStore.pushNow().then(() => {
-                void layoutSyncStatusStore.refresh?.()
-              }).catch(() => {})
-            }
-          }).catch(() => {})
-        }
+        void attemptPendingAutoPush()
       }
-    }
+    },
   )
 }
 
@@ -231,11 +267,20 @@ function handleBeforeUnload(e) {
 onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
   window.addEventListener('beforeunload', handleBeforeUnload)
+  if (periodicAutoPushTimer == null) {
+    periodicAutoPushTimer = setInterval(() => {
+      void attemptPendingAutoPush()
+    }, PENDING_AUTO_PUSH_INTERVAL_MS)
+  }
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('beforeunload', handleBeforeUnload)
+  if (periodicAutoPushTimer != null) {
+    clearInterval(periodicAutoPushTimer)
+    periodicAutoPushTimer = null
+  }
 })
 </script>
 

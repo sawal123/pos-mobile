@@ -80,6 +80,23 @@ const uiStatus = computed(() =>
   }),
 )
 
+const isReadyIconOnly = computed(() => uiStatus.value.status === SYNC_UI_CLEAR)
+
+const isSyncingIconOnly = computed(() => {
+  if (uiStatus.value.status === SYNC_UI_SYNCING) return true
+  if (
+    uiStatus.value.status === SYNC_UI_RECOVERY_REQUIRED ||
+    uiStatus.value.status === SYNC_UI_RECONCILIATION_REQUIRED ||
+    uiStatus.value.status === SYNC_UI_CLEANUP_FAILED
+  ) {
+    const count = statusStore.pendingCount || syncPushStore.pendingCount || 0
+    return count <= 0
+  }
+  return false
+})
+
+const isIconOnly = computed(() => isReadyIconOnly.value || isSyncingIconOnly.value)
+
 const displayLabel = computed(() => {
   if (
     uiStatus.value.status === SYNC_UI_RECOVERY_REQUIRED ||
@@ -223,18 +240,53 @@ watch(
     v-if="uiStatus.status !== SYNC_UI_LOCAL"
     id="sync-status-badge"
     type="button"
-    class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer select-none"
-    :class="badgeStyles.container"
+    class="inline-flex shrink-0 items-center justify-center border transition-all active:scale-95 cursor-pointer select-none"
+    :class="[
+      badgeStyles.container,
+      isIconOnly
+        ? 'h-8 w-8 sm:h-9 sm:w-9 rounded-xl shadow-xs'
+        : 'gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium',
+    ]"
     :aria-label="`Status sinkronisasi: ${uiStatus.label}`"
-    :title="uiStatus.detail"
+    :title="uiStatus.detail || uiStatus.label"
     @click="handleClick"
   >
-    <span
-      class="h-2 w-2 rounded-full shrink-0"
-      :class="badgeStyles.dot"
+    <!-- Siap: Icon ceklis -->
+    <svg
+      v-if="isReadyIconOnly"
+      data-testid="sync-status-icon-ready"
+      class="h-4 w-4 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.5"
+      viewBox="0 0 24 24"
       aria-hidden="true"
-    />
-    <span class="truncate max-w-[130px]">{{ displayLabel }}</span>
+    >
+      <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+    </svg>
+
+    <!-- Sinkronisasi: Icon spin berputar -->
+    <svg
+      v-else-if="isSyncingIconOnly"
+      data-testid="sync-status-icon-syncing"
+      class="h-4 w-4 shrink-0 animate-spin"
+      fill="none"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3.5" />
+      <path class="opacity-85" fill="currentColor" d="M4 12a8 8 0 018-8v3.5a4.5 4.5 0 00-4.5 4.5H4z" />
+    </svg>
+
+    <!-- Status lain (Menunggu, Offline, Konflik, dll.) tetap tampil jelas -->
+    <template v-else>
+      <span
+        class="h-2 w-2 rounded-full shrink-0"
+        :class="badgeStyles.dot"
+        aria-hidden="true"
+      />
+      <span class="truncate max-w-[130px]">{{ displayLabel }}</span>
+    </template>
   </button>
 
   <SyncPendingDetailsModal v-model="showPendingModal" />
