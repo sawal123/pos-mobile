@@ -246,7 +246,21 @@ function payLater() {
           @click="$emit('select-promo')"
         >
           <div class="flex items-center gap-1.5 min-w-0">
-            <span>🏷️</span>
+            <svg
+              class="h-3.5 w-3.5 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z"
+              />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
+            </svg>
             <span class="truncate font-medium">{{ cartStore.discountLabel || cartStore.appliedPromo?.name || 'Diskon' }}</span>
             <button
               type="button"
@@ -268,7 +282,22 @@ function payLater() {
           @click="$emit('select-promo')"
         >
           <span class="flex items-center gap-1.5">
-            <span>🏷️</span> Tambah Diskon / Promo
+            <svg
+              class="h-3.5 w-3.5 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z"
+              />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z" />
+            </svg>
+            <span>Tambah Diskon / Promo</span>
           </span>
           <span class="text-zinc-400">›</span>
         </button>

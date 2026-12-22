@@ -27,7 +27,7 @@ const emit = defineEmits(['close'])
 const cartStore = useCartStore()
 const promoStore = usePromoStore()
 
-const activeTab = ref('manual') // 'manual' | 'promo'
+const activeTab = ref('promo') // 'promo' | 'manual'
 const manualType = ref('fixed') // 'fixed' | 'percent'
 const manualValueInput = ref('')
 const manualErrorMessage = ref('')
@@ -57,12 +57,8 @@ watch(
       activeTab.value = 'manual'
       manualType.value = cartStore.manualDiscountType
       manualValueInput.value = String(cartStore.manualDiscountValue)
-    } else if (cartStore.appliedPromo || promoStore.activePromos.length > 0) {
-      activeTab.value = 'promo'
-      manualType.value = 'fixed'
-      manualValueInput.value = ''
     } else {
-      activeTab.value = 'manual'
+      activeTab.value = 'promo'
       manualType.value = 'fixed'
       manualValueInput.value = ''
     }
@@ -209,17 +205,6 @@ const sortedActivePromos = computed(() => {
       <div class="grid grid-cols-2 gap-1 rounded-xl bg-zinc-100 p-1">
         <button
           type="button"
-          data-testid="tab-manual-discount"
-          class="rounded-lg px-3 py-2 text-xs font-semibold transition cursor-pointer"
-          :class="activeTab === 'manual'
-            ? 'bg-white text-ink-primary shadow-xs'
-            : 'text-ink-secondary hover:text-ink-primary'"
-          @click="activeTab = 'manual'"
-        >
-          Diskon Manual (Rp / %)
-        </button>
-        <button
-          type="button"
           data-testid="tab-promo-voucher"
           class="rounded-lg px-3 py-2 text-xs font-semibold transition cursor-pointer"
           :class="activeTab === 'promo'
@@ -234,6 +219,17 @@ const sortedActivePromos = computed(() => {
           >
             {{ promoStore.activePromos.length }}
           </span>
+        </button>
+        <button
+          type="button"
+          data-testid="tab-manual-discount"
+          class="rounded-lg px-3 py-2 text-xs font-semibold transition cursor-pointer"
+          :class="activeTab === 'manual'
+            ? 'bg-white text-ink-primary shadow-xs'
+            : 'text-ink-secondary hover:text-ink-primary'"
+          @click="activeTab = 'manual'"
+        >
+          Diskon Manual (Rp / %)
         </button>
       </div>
 
