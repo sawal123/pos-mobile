@@ -997,84 +997,159 @@ async function handleRestoreFileChange(event) {
         @toggle="toggleSection('printer')"
       >
         <div class="space-y-4" data-testid="printer-settings-card">
-          <div class="rounded-2xl bg-surface px-4 py-3">
-            <p class="text-xs text-ink-secondary">Status</p>
-            <p class="text-sm font-medium text-ink-primary" data-testid="printer-status">
-              {{ printerStatusText }}
-            </p>
-            <p
-              v-if="printerStore.hasSelectedPrinter"
-              class="text-xs text-ink-secondary"
-              data-testid="printer-address"
+          <!-- Printer Status Card -->
+          <div class="flex items-center justify-between gap-3 rounded-2xl border border-zinc-200/80 bg-surface px-3.5 py-3 dark:border-slate-700/60 dark:bg-[#121726]">
+            <div class="flex min-w-0 items-center gap-3">
+              <span
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                :class="
+                  printerStore.hasSelectedPrinter
+                    ? 'bg-emerald-500/15 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400'
+                    : 'bg-zinc-200/70 text-zinc-500 dark:bg-slate-800 dark:text-slate-400'
+                "
+                aria-hidden="true"
+              >
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z" />
+                </svg>
+              </span>
+              <div class="min-w-0">
+                <p class="text-[11px] font-medium text-ink-secondary">Status Printer</p>
+                <p class="truncate text-sm font-semibold text-ink-primary dark:text-white" data-testid="printer-status">
+                  {{ printerStatusText }}
+                </p>
+                <p
+                  v-if="printerStore.hasSelectedPrinter"
+                  class="truncate font-mono text-[11px] text-ink-secondary"
+                  data-testid="printer-address"
+                >
+                  {{ printerStore.selectedPrinter.address }}
+                </p>
+              </div>
+            </div>
+            <span
+              class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+              :class="
+                printerStore.hasSelectedPrinter
+                  ? 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                  : 'bg-zinc-200/70 text-zinc-600 dark:bg-slate-800 dark:text-slate-400'
+              "
             >
-              {{ printerStore.selectedPrinter.address }}
-            </p>
+              <span
+                class="h-1.5 w-1.5 rounded-full"
+                :class="printerStore.hasSelectedPrinter ? 'bg-emerald-500' : 'bg-zinc-400'"
+              />
+              {{ printerStore.hasSelectedPrinter ? 'Siap' : 'Kosong' }}
+            </span>
           </div>
 
-          <div>
-            <p class="text-xs font-medium text-ink-secondary">Ukuran kertas</p>
-            <div class="mt-2 grid grid-cols-2 gap-2">
+          <!-- Paper Width Selector -->
+          <div class="space-y-2">
+            <p class="text-xs font-semibold text-ink-secondary">Ukuran Kertas</p>
+            <div class="grid grid-cols-2 gap-2.5">
               <button
                 v-for="width in paperWidths"
                 :key="width"
                 type="button"
                 :data-testid="`paper-width-${width}`"
-                class="h-12 rounded-2xl border text-sm font-semibold transition"
+                class="flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition active:scale-[0.98] cursor-pointer"
                 :class="
                   printerStore.paperWidth === width
-                    ? 'border-primary bg-primary/10 text-primary dark:border-indigo-400/60 dark:bg-indigo-500/15 dark:text-indigo-200'
-                    : 'border-zinc-200 bg-card text-ink-secondary dark:border-slate-700/70 dark:bg-[#121726]'
+                    ? 'border-primary bg-primary/8 text-primary ring-2 ring-primary/15 dark:border-indigo-400/60 dark:bg-indigo-500/15 dark:text-indigo-200'
+                    : 'border-zinc-200/80 bg-card text-ink-secondary hover:border-zinc-300 dark:border-slate-700/70 dark:bg-[#121726]'
                 "
                 @click="handlePaperWidthChange(width)"
               >
-                {{ width }} mm
+                <div>
+                  <p class="text-sm font-bold leading-tight">{{ width }} mm</p>
+                  <p class="mt-0.5 text-[11px] opacity-75">
+                    {{ width === '58' ? 'Struk standar' : 'Struk lebar' }}
+                  </p>
+                </div>
+                <span
+                  class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition"
+                  :class="
+                    printerStore.paperWidth === width
+                      ? 'border-primary bg-primary text-white'
+                      : 'border-zinc-300 dark:border-slate-600'
+                  "
+                  aria-hidden="true"
+                >
+                  <svg v-if="printerStore.paperWidth === width" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                  </svg>
+                </span>
               </button>
             </div>
           </div>
 
+          <!-- Feedback Alert -->
           <p
             v-if="printerFeedbackMessage"
-            class="rounded-2xl px-4 py-3 text-sm"
+            class="rounded-xl px-3.5 py-2.5 text-xs font-medium"
             :class="
               printerFeedbackType === 'error'
                 ? 'bg-danger/10 text-danger'
-                : 'bg-emerald-100 text-emerald-700'
+                : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
             "
             data-testid="printer-feedback"
           >
             {{ printerFeedbackMessage }}
           </p>
 
-          <div class="flex flex-wrap gap-3">
+          <!-- Action Buttons -->
+          <div class="grid grid-cols-3 gap-2">
             <BaseButton
-              variant="secondary"
+              variant="primary"
+              size="sm"
+              class="w-full"
               :disabled="printerBusy"
               data-testid="btn-select-printer"
               @click="handleSelectPrinterClick"
             >
-              Pilih
+              <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+              </svg>
+              <span>Pilih</span>
             </BaseButton>
             <BaseButton
               variant="secondary"
+              size="sm"
+              class="w-full"
               :disabled="printerBusy || !printerStore.hasSelectedPrinter || !isNativePrinter"
               data-testid="btn-test-print"
               @click="handleTestPrint"
             >
-              Tes
+              <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659" />
+              </svg>
+              <span>Tes</span>
             </BaseButton>
             <BaseButton
-              variant="ghost"
+              variant="secondary"
+              size="sm"
+              class="w-full"
+              :class="printerStore.hasSelectedPrinter ? 'text-danger hover:bg-danger/10 hover:border-danger/30' : ''"
               :disabled="!printerStore.hasSelectedPrinter"
               data-testid="btn-forget-printer"
               @click="handleForgetPrinter"
             >
-              Lupakan
+              <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+              </svg>
+              <span>Lupakan</span>
             </BaseButton>
           </div>
 
-          <p v-if="!isNativePrinter" class="text-xs text-ink-secondary">
-            Tes print Bluetooth hanya tersedia di perangkat Android.
-          </p>
+          <div
+            v-if="!isNativePrinter"
+            class="flex items-center gap-2 rounded-xl border border-zinc-200/70 bg-zinc-50 px-3 py-2 text-xs text-ink-secondary dark:border-slate-700/60 dark:bg-slate-800/40"
+          >
+            <svg class="h-4 w-4 shrink-0 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+            </svg>
+            <span>Tes print Bluetooth hanya tersedia di perangkat Android.</span>
+          </div>
         </div>
       </SettingsSection>
       <SettingsSection
