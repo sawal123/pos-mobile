@@ -396,3 +396,86 @@ html.dark *:not(.no-scrollbar)::-webkit-scrollbar-thumb {
 html.dark *:not(.no-scrollbar)::-webkit-scrollbar-thumb:hover {
   background-color: rgba(148, 163, 184, 0.45);
 }
+
+/* Flatpickr clean theme & dark mode */
+.flatpickr-calendar {
+  border-radius: 1rem !important;
+  border: 1px solid rgba(228, 228, 231, 0.9) !important;
+  box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.2) !important;
+  font-family: inherit !important;
+  z-index: 60 !important;
+}
+
+.flatpickr-day.selected,
+.flatpickr-day.startRange,
+.flatpickr-day.endRange,
+.flatpickr-day.selected:hover,
+.flatpickr-day.startRange:hover,
+.flatpickr-day.endRange:hover {
+  background: #4f46e5 !important;
+  border-color: #4f46e5 !important;
+  color: #ffffff !important;
+}
+
+.flatpickr-day.inRange {
+  background: rgba(79, 70, 229, 0.14) !important;
+  border-color: transparent !important;
+  box-shadow: -5px 0 0 rgba(79, 70, 229, 0.14), 5px 0 0 rgba(79, 70, 229, 0.14) !important;
+  color: #312e81 !important;
+}
+
+.flatpickr-day.today {
+  border-color: #4f46e5 !important;
+}
+
+html.dark .flatpickr-calendar {
+  background: #171c2b !important;
+  border-color: rgba(148, 163, 184, 0.2) !important;
+  box-shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.55) !important;
+  color: #e2e8f0 !important;
+}
+
+html.dark .flatpickr-months .flatpickr-month,
+html.dark .flatpickr-weekdays,
+html.dark span.flatpickr-weekday {
+  background: transparent !important;
+  color: #cbd5e1 !important;
+  fill: #cbd5e1 !important;
+}
+
+html.dark .flatpickr-current-month .flatpickr-monthDropdown-months,
+html.dark .flatpickr-current-month input.cur-year {
+  color: #f8fafc !important;
+}
+
+html.dark .flatpickr-current-month .flatpickr-monthDropdown-months option {
+  background: #171c2b !important;
+  color: #f8fafc !important;
+}
+
+html.dark .flatpickr-months .flatpickr-prev-month,
+html.dark .flatpickr-months .flatpickr-next-month {
+  color: #cbd5e1 !important;
+  fill: #cbd5e1 !important;
+}
+
+html.dark .flatpickr-day {
+  color: #e2e8f0 !important;
+}
+
+html.dark .flatpickr-day:hover {
+  background: #242c42 !important;
+  border-color: #242c42 !important;
+}
+
+html.dark .flatpickr-day.flatpickr-disabled,
+html.dark .flatpickr-day.prevMonthDay,
+html.dark .flatpickr-day.nextMonthDay {
+  color: #475569 !important;
+}
+
+html.dark .flatpickr-day.inRange {
+  background: rgba(99, 102, 241, 0.24) !important;
+  box-shadow: -5px 0 0 rgba(99, 102, 241, 0.24), 5px 0 0 rgba(99, 102, 241, 0.24) !important;
+  color: #e0e7ff !important;
+}

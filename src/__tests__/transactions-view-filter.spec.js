@@ -65,37 +65,41 @@ describe('TransactionsView Component Filters', () => {
     return { pinia, router, transactionStore, todayStr, yesterdayStr }
   }
 
-  it('defaults to Hari Ini filter and displays only today transactions', async () => {
+  it('defaults to Hari Ini filter and displays only today transactions and non-empty summary cards', async () => {
     const { pinia, router } = prepare()
     const wrapper = mount(TransactionsView, {
       global: { plugins: [pinia, router] },
     })
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="filter-date-today"]').classes()).toContain('bg-ink-primary')
+    expect(wrapper.find('[data-testid="date-flicker-label"]').text()).toContain('Hari Ini')
+    expect(wrapper.find('[data-testid="filter-date-today"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="summary-card-cash"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="summary-card-qris"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="summary-card-transfer"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('2 Transaksi')
     expect(wrapper.text()).toContain('INV-001')
     expect(wrapper.text()).toContain('INV-002')
     expect(wrapper.text()).not.toContain('INV-003')
   })
 
-  it('filters by payment method properly', async () => {
+  it('filters by payment method dropdown properly', async () => {
     const { pinia, router } = prepare()
     const wrapper = mount(TransactionsView, {
       global: { plugins: [pinia, router] },
     })
     await flushPromises()
 
-    // Filter QRIS only
-    await wrapper.find('[data-testid="filter-pay-qris"]').trigger('click')
+    // Filter QRIS only via dropdown
+    await wrapper.find('[data-testid="filter-pay-select"]').setValue('qris')
     await flushPromises()
 
     expect(wrapper.text()).toContain('1 Transaksi')
     expect(wrapper.text()).toContain('INV-002')
     expect(wrapper.text()).not.toContain('INV-001')
 
-    // Filter Tunai only
-    await wrapper.find('[data-testid="filter-pay-cash"]').trigger('click')
+    // Filter Tunai only via dropdown
+    await wrapper.find('[data-testid="filter-pay-select"]').setValue('cash')
     await flushPromises()
 
     expect(wrapper.text()).toContain('1 Transaksi')
@@ -125,7 +129,7 @@ describe('TransactionsView Component Filters', () => {
     expect(wrapper.text()).toContain('INV-001')
   })
 
-  it('filters by custom date range and keeps filter state locked across unmount/remount', async () => {
+  it('filters by flatpickr date range and keeps filter state locked across unmount/remount', async () => {
     const { pinia, router, transactionStore, todayStr, yesterdayStr } = prepare()
 
     const twoDaysAgo = new Date()
@@ -148,14 +152,10 @@ describe('TransactionsView Component Filters', () => {
     })
     await flushPromises()
 
-    // Activate Rentang Tanggal filter
-    await wrapper.find('[data-testid="filter-date-range"]').trigger('click')
-    await flushPromises()
-
-    expect(wrapper.find('[data-testid="date-range-picker"]').exists()).toBe(true)
-
-    await wrapper.find('[data-testid="date-range-start"]').setValue(yesterdayStr)
-    await wrapper.find('[data-testid="date-range-end"]').setValue(todayStr)
+    // Pick a range via Flatpickr input
+    const fpInput = wrapper.find('[data-testid="date-flicker-input"]')
+    await fpInput.setValue(`${yesterdayStr} sampai ${todayStr}`)
+    await fpInput.trigger('change')
     await flushPromises()
 
     // Should include today + yesterday (3 items), exclude two days ago
@@ -172,8 +172,6 @@ describe('TransactionsView Component Filters', () => {
     })
     await flushPromises()
 
-    expect(remounted.find('[data-testid="date-range-picker"]').exists()).toBe(true)
-    expect(remounted.find('[data-testid="filter-date-range"]').classes()).toContain('bg-ink-primary')
     expect(remounted.text()).toContain('INV-003')
     expect(remounted.text()).not.toContain('INV-004')
   })

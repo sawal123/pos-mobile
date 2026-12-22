@@ -1,6 +1,9 @@
 <script setup>
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import flatpickr from 'flatpickr'
+import { Indonesian } from 'flatpickr/dist/l10n/id.js'
+import 'flatpickr/dist/flatpickr.min.css'
 
 import TransactionCard from '@/components/transaction/TransactionCard.vue'
 import { useBusinessStore } from '@/stores/businessStore'
@@ -108,6 +111,58 @@ const unpaidCount = computed(() => {
 })
 
 let refreshTimer = null
+const flatpickrInputRef = ref(null)
+let fpInstance = null
+
+function getInitialFlatpickrDates() {
+  if (dateFilter.value === 'range') {
+    const start = rangeStart.value || todayStr
+    const end = rangeEnd.value || start
+    return start === end ? [start] : [start, end]
+  }
+  if (dateFilter.value === 'yesterday') return [yesterdayStr]
+  if (dateFilter.value === 'custom') return [flickerDate.value || todayStr]
+  return [todayStr]
+}
+
+function syncFlatpickrDates(dates) {
+  if (fpInstance && typeof fpInstance.setDate === 'function') {
+    fpInstance.setDate(dates, false)
+  }
+}
+
+function applyPickedDates(selectedDates) {
+  if (!Array.isArray(selectedDates) || selectedDates.length === 0) return
+
+  const startStr = toLocalDateString(selectedDates[0])
+  if (selectedDates.length === 1) {
+    flickerDate.value = startStr
+    rangeStart.value = startStr
+    rangeEnd.value = startStr
+    dateFilter.value = startStr === todayStr ? 'today' : 'custom'
+    return
+  }
+
+  const endStr = toLocalDateString(selectedDates[1])
+  if (startStr === endStr) {
+    flickerDate.value = startStr
+    rangeStart.value = startStr
+    rangeEnd.value = startStr
+    dateFilter.value = startStr === todayStr ? 'today' : 'custom'
+  } else {
+    const [orderedStart, orderedEnd] = startStr <= endStr ? [startStr, endStr] : [endStr, startStr]
+    rangeStart.value = orderedStart
+    rangeEnd.value = orderedEnd
+    flickerDate.value = orderedStart
+    dateFilter.value = 'range'
+  }
+}
+
+function openDatePicker() {
+  if (fpInstance && typeof fpInstance.open === 'function') {
+    fpInstance.open()
+  }
+}
 
 async function refreshData() {
   if (typeof transactionStore.loadTransactions === 'function' && (!transactionStore.items || transactionStore.items.length === 0)) {
@@ -129,6 +184,27 @@ async function refreshData() {
 }
 
 onMounted(async () => {
+  if (flatpickrInputRef.value) {
+    fpInstance = flatpickr(flatpickrInputRef.value, {
+      mode: 'range',
+      locale: Indonesian,
+      dateFormat: 'Y-m-d',
+      disableMobile: true,
+      allowInput: false,
+      defaultDate: getInitialFlatpickrDates(),
+      onChange(selectedDates) {
+        if (selectedDates.length === 2) {
+          applyPickedDates(selectedDates)
+        }
+      },
+      onClose(selectedDates) {
+        if (selectedDates.length >= 1) {
+          applyPickedDates(selectedDates)
+        }
+      },
+    })
+  }
+
   await refreshData()
   refreshTimer = setInterval(() => {
     refreshData()
@@ -136,6 +212,10 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  if (fpInstance && typeof fpInstance.destroy === 'function') {
+    fpInstance.destroy()
+    fpInstance = null
+  }
   if (refreshTimer) {
     clearInterval(refreshTimer)
     refreshTimer = null
@@ -160,40 +240,37 @@ function getTxTimestamp(t) {
 }
 
 function prevDay() {
-  const base = parseLocalDate(flickerDate.value)
+  const baseStr = dateFilter.value === 'range' ? (rangeStart.value || flickerDate.value) : flickerDate.value
+  const base = parseLocalDate(baseStr)
   base.setDate(base.getDate() - 1)
-  flickerDate.value = toLocalDateString(base)
-  dateFilter.value = 'custom'
+  const nextStr = toLocalDateString(base)
+  flickerDate.value = nextStr
+  rangeStart.value = nextStr
+  rangeEnd.value = nextStr
+  dateFilter.value = nextStr === todayStr ? 'today' : 'custom'
+  syncFlatpickrDates([nextStr])
 }
 
 function nextDay() {
-  const base = parseLocalDate(flickerDate.value)
+  const baseStr = dateFilter.value === 'range' ? (rangeEnd.value || flickerDate.value) : flickerDate.value
+  const base = parseLocalDate(baseStr)
   base.setDate(base.getDate() + 1)
-  flickerDate.value = toLocalDateString(base)
-  dateFilter.value = 'custom'
+  const nextStr = toLocalDateString(base)
+  flickerDate.value = nextStr
+  rangeStart.value = nextStr
+  rangeEnd.value = nextStr
+  dateFilter.value = nextStr === todayStr ? 'today' : 'custom'
+  syncFlatpickrDates([nextStr])
 }
 
-function setDateFilter(filter) {
-  dateFilter.value = filter
-  if (filter === 'today') {
-    flickerDate.value = todayStr
-  } else if (filter === 'yesterday') {
-    flickerDate.value = yesterdayStr
-  } else if (filter === 'range') {
-    if (!transactionStore.uiFilters.rangeStart) {
-      transactionStore.uiFilters.rangeStart = flickerDate.value || todayStr
-    }
-    if (!transactionStore.uiFilters.rangeEnd) {
-      transactionStore.uiFilters.rangeEnd = flickerDate.value || todayStr
-    }
-  }
-}
-
-function onCustomDateChange(e) {
-  if (e.target.value) {
-    flickerDate.value = e.target.value
-    dateFilter.value = 'custom'
-  }
+function onFlatpickrManualInput(e) {
+  const raw = String(e.target?.value || '').trim()
+  if (!raw) return
+  const matches = raw.match(/\d{4}-\d{2}-\d{2}/g)
+  if (!matches || matches.length === 0) return
+  const parsed = matches.slice(0, 2).map((d) => parseLocalDate(d))
+  applyPickedDates(parsed)
+  syncFlatpickrDates(matches.slice(0, 2))
 }
 
 function formatDateDisplay(dateStr, includeWeekday = true) {
@@ -436,6 +513,7 @@ function toggleSummaryPaymentFilter(card) {
 
 function resetAllFilters() {
   transactionStore.resetUiFilters()
+  syncFlatpickrDates([todayStr])
 }
 </script>
 
@@ -539,13 +617,14 @@ function resetAllFilters() {
       />
     </div>
 
-    <!-- Date Flicker / Navigator Bar -->
+    <!-- Date Navigator Bar with Flatpickr (Single Date & Range) -->
     <div class="flex items-center justify-between rounded-2xl border border-zinc-200/80 bg-white p-1.5 shadow-xs dark:border-slate-700/60 dark:bg-[#171C2B]">
       <button
         type="button"
         data-testid="date-flicker-prev"
-        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-zinc-600 hover:bg-zinc-100 hover:text-ink-primary active:scale-95 transition dark:text-zinc-300 dark:hover:bg-slate-800"
+        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-zinc-600 hover:bg-zinc-100 hover:text-ink-primary active:scale-95 transition cursor-pointer dark:text-zinc-300 dark:hover:bg-slate-800"
         title="Hari Sebelumnya"
+        aria-label="Hari Sebelumnya"
         @click="prevDay"
       >
         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
@@ -553,8 +632,11 @@ function resetAllFilters() {
         </svg>
       </button>
 
-      <!-- Center Date Display with Interactive Native Date Picker Overlay -->
-      <div class="relative flex flex-1 items-center justify-center gap-2 px-2 text-center">
+      <!-- Center Date / Range Display powered by Flatpickr -->
+      <div
+        class="relative flex flex-1 items-center justify-center gap-2 rounded-xl px-2 py-1.5 text-center hover:bg-zinc-50 transition cursor-pointer dark:hover:bg-slate-800/60"
+        @click="openDatePicker"
+      >
         <svg class="h-4 w-4 text-primary shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
         </svg>
@@ -562,22 +644,24 @@ function resetAllFilters() {
           {{ flickerDisplayLabel }}
         </span>
 
-        <!-- Native hidden date picker overlay covering center -->
+        <!-- Flatpickr bound input covering the center trigger -->
         <input
-          type="date"
+          ref="flatpickrInputRef"
+          type="text"
+          readonly
           data-testid="date-flicker-input"
-          class="absolute inset-0 cursor-pointer opacity-0"
-          :value="flickerDate"
-          title="Klik untuk memilih tanggal kustom"
-          @change="onCustomDateChange"
+          aria-label="Pilih tanggal atau rentang tanggal"
+          class="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          @change="onFlatpickrManualInput"
         />
       </div>
 
       <button
         type="button"
         data-testid="date-flicker-next"
-        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-zinc-600 hover:bg-zinc-100 hover:text-ink-primary active:scale-95 transition dark:text-zinc-300 dark:hover:bg-slate-800"
+        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-zinc-600 hover:bg-zinc-100 hover:text-ink-primary active:scale-95 transition cursor-pointer dark:text-zinc-300 dark:hover:bg-slate-800"
         title="Hari Berikutnya"
+        aria-label="Hari Berikutnya"
         @click="nextDay"
       >
         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
@@ -586,276 +670,50 @@ function resetAllFilters() {
       </button>
     </div>
 
-    <!-- Quick Date Presets Row -->
-    <div class="space-y-1.5">
-      <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs no-scrollbar">
-        <button
-          type="button"
-          data-testid="filter-date-today"
-          class="rounded-full px-3 py-1.5 font-medium whitespace-nowrap transition active:scale-95"
-          :class="
-            dateFilter === 'today'
-              ? 'bg-ink-primary text-white shadow-xs dark:bg-white dark:text-ink-primary'
-              : 'bg-white text-zinc-600 border border-zinc-200/70 hover:bg-zinc-50 dark:border-slate-700/60 dark:bg-[#171C2B] dark:text-zinc-300'
-          "
-          @click="setDateFilter('today')"
+    <!-- Minimalist Dropdown Filters: Metode Bayar & Urutan -->
+    <div class="grid grid-cols-2 gap-2.5">
+      <div class="relative">
+        <label for="tx-payment-filter" class="sr-only">Metode Bayar</label>
+        <select
+          id="tx-payment-filter"
+          v-model="paymentFilter"
+          data-testid="filter-pay-select"
+          class="h-10 w-full appearance-none rounded-2xl border border-zinc-200/80 bg-white pl-3.5 pr-9 text-xs font-semibold text-ink-primary shadow-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer transition dark:border-slate-700/60 dark:bg-[#171C2B] dark:text-white"
         >
-          Hari Ini
-        </button>
-        <button
-          type="button"
-          data-testid="filter-date-range"
-          class="rounded-full px-3 py-1.5 font-medium whitespace-nowrap transition active:scale-95"
-          :class="
-            dateFilter === 'range'
-              ? 'bg-ink-primary text-white shadow-xs dark:bg-white dark:text-ink-primary'
-              : 'bg-white text-zinc-600 border border-zinc-200/70 hover:bg-zinc-50 dark:border-slate-700/60 dark:bg-[#171C2B] dark:text-zinc-300'
-          "
-          @click="setDateFilter('range')"
-        >
-          Rentang Tanggal
-        </button>
-        <button
-          type="button"
-          data-testid="filter-date-yesterday"
-          class="rounded-full px-3 py-1.5 font-medium whitespace-nowrap transition active:scale-95"
-          :class="
-            dateFilter === 'yesterday'
-              ? 'bg-ink-primary text-white shadow-xs dark:bg-white dark:text-ink-primary'
-              : 'bg-white text-zinc-600 border border-zinc-200/70 hover:bg-zinc-50 dark:border-slate-700/60 dark:bg-[#171C2B] dark:text-zinc-300'
-          "
-          @click="setDateFilter('yesterday')"
-        >
-          Kemarin
-        </button>
-        <button
-          type="button"
-          data-testid="filter-date-last7"
-          class="rounded-full px-3 py-1.5 font-medium whitespace-nowrap transition active:scale-95"
-          :class="
-            dateFilter === 'last7'
-              ? 'bg-ink-primary text-white shadow-xs dark:bg-white dark:text-ink-primary'
-              : 'bg-white text-zinc-600 border border-zinc-200/70 hover:bg-zinc-50 dark:border-slate-700/60 dark:bg-[#171C2B] dark:text-zinc-300'
-          "
-          @click="setDateFilter('last7')"
-        >
-          7 Hari
-        </button>
-        <button
-          type="button"
-          data-testid="filter-date-last30"
-          class="rounded-full px-3 py-1.5 font-medium whitespace-nowrap transition active:scale-95"
-          :class="
-            dateFilter === 'last30'
-              ? 'bg-ink-primary text-white shadow-xs dark:bg-white dark:text-ink-primary'
-              : 'bg-white text-zinc-600 border border-zinc-200/70 hover:bg-zinc-50 dark:border-slate-700/60 dark:bg-[#171C2B] dark:text-zinc-300'
-          "
-          @click="setDateFilter('last30')"
-        >
-          30 Hari
-        </button>
-        <button
-          type="button"
-          data-testid="filter-date-all"
-          class="rounded-full px-3 py-1.5 font-medium whitespace-nowrap transition active:scale-95"
-          :class="
-            dateFilter === 'all'
-              ? 'bg-ink-primary text-white shadow-xs dark:bg-white dark:text-ink-primary'
-              : 'bg-white text-zinc-600 border border-zinc-200/70 hover:bg-zinc-50 dark:border-slate-700/60 dark:bg-[#171C2B] dark:text-zinc-300'
-          "
-          @click="setDateFilter('all')"
-        >
-          Semua Tanggal
-        </button>
+          <option value="all">Semua Metode</option>
+          <option value="unpaid">
+            {{ unpaidCount > 0 ? `Belum Lunas (${unpaidCount})` : 'Belum Lunas' }}
+          </option>
+          <option value="cash">Tunai</option>
+          <option value="qris">QRIS</option>
+          <option value="transfer">Transfer</option>
+          <option value="card">Kartu / Debit</option>
+        </select>
+        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-zinc-400">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+          </svg>
+        </div>
       </div>
 
-      <!-- Date Range Picker Bar -->
-      <div
-        v-if="dateFilter === 'range'"
-        data-testid="date-range-picker"
-        class="grid grid-cols-2 gap-2 rounded-2xl border border-zinc-200/80 bg-white p-3 shadow-xs dark:border-slate-700/60 dark:bg-[#171C2B]"
-      >
-        <label class="space-y-1">
-          <span class="block text-[10px] font-semibold uppercase tracking-wider text-ink-secondary">
-            Dari Tanggal
-          </span>
-          <input
-            v-model="rangeStart"
-            type="date"
-            data-testid="date-range-start"
-            class="h-9 w-full rounded-xl border border-zinc-200 bg-surface px-2.5 text-xs font-medium text-ink-primary focus:border-primary focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-          />
-        </label>
-        <label class="space-y-1">
-          <span class="block text-[10px] font-semibold uppercase tracking-wider text-ink-secondary">
-            Sampai Tanggal
-          </span>
-          <input
-            v-model="rangeEnd"
-            type="date"
-            data-testid="date-range-end"
-            class="h-9 w-full rounded-xl border border-zinc-200 bg-surface px-2.5 text-xs font-medium text-ink-primary focus:border-primary focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-          />
-        </label>
-      </div>
-    </div>
-
-    <!-- Payment Method Filter Row -->
-    <div class="space-y-1">
-      <div class="flex items-center justify-between">
-        <span class="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">Metode Bayar:</span>
-      </div>
-      <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs no-scrollbar">
-        <button
-          type="button"
-          data-testid="filter-pay-all"
-          class="rounded-xl px-3 py-1.5 font-medium whitespace-nowrap transition active:scale-95"
-          :class="
-            paymentFilter === 'all'
-              ? 'bg-primary text-white shadow-xs'
-              : 'bg-white text-zinc-600 border border-zinc-200/70 hover:bg-zinc-50 dark:border-slate-700/60 dark:bg-[#171C2B] dark:text-zinc-300'
-          "
-          @click="paymentFilter = 'all'"
+      <div class="relative">
+        <label for="tx-sort-filter" class="sr-only">Urutan</label>
+        <select
+          id="tx-sort-filter"
+          v-model="sortOrder"
+          data-testid="filter-sort-select"
+          class="h-10 w-full appearance-none rounded-2xl border border-zinc-200/80 bg-white pl-3.5 pr-9 text-xs font-semibold text-ink-primary shadow-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer transition dark:border-slate-700/60 dark:bg-[#171C2B] dark:text-white"
         >
-          Semua
-        </button>
-        <button
-          type="button"
-          data-testid="filter-pay-unpaid"
-          class="relative flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-medium whitespace-nowrap transition active:scale-95"
-          :class="
-            paymentFilter === 'unpaid'
-              ? 'bg-amber-600 text-white shadow-xs'
-              : 'bg-white text-zinc-600 border border-zinc-200/70 hover:bg-zinc-50 dark:border-slate-700/60 dark:bg-[#171C2B] dark:text-zinc-300'
-          "
-          @click="paymentFilter = 'unpaid'"
-        >
-          <span>Belum Lunas</span>
-          <span
-            v-if="unpaidCount > 0"
-            class="rounded-full px-1.5 py-0.5 text-[10px] font-bold"
-            :class="
-              paymentFilter === 'unpaid'
-                ? 'bg-white/20 text-white'
-                : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
-            "
-          >
-            {{ unpaidCount }}
-          </span>
-        </button>
-        <button
-          type="button"
-          data-testid="filter-pay-cash"
-          class="rounded-xl px-3 py-1.5 font-medium whitespace-nowrap transition active:scale-95"
-          :class="
-            paymentFilter === 'cash'
-              ? 'bg-primary text-white shadow-xs'
-              : 'bg-white text-zinc-600 border border-zinc-200/70 hover:bg-zinc-50 dark:border-slate-700/60 dark:bg-[#171C2B] dark:text-zinc-300'
-          "
-          @click="paymentFilter = 'cash'"
-        >
-          Tunai
-        </button>
-        <button
-          type="button"
-          data-testid="filter-pay-qris"
-          class="rounded-xl px-3 py-1.5 font-medium whitespace-nowrap transition active:scale-95"
-          :class="
-            paymentFilter === 'qris'
-              ? 'bg-primary text-white shadow-xs'
-              : 'bg-white text-zinc-600 border border-zinc-200/70 hover:bg-zinc-50 dark:border-slate-700/60 dark:bg-[#171C2B] dark:text-zinc-300'
-          "
-          @click="paymentFilter = 'qris'"
-        >
-          QRIS
-        </button>
-        <button
-          type="button"
-          data-testid="filter-pay-transfer"
-          class="rounded-xl px-3 py-1.5 font-medium whitespace-nowrap transition active:scale-95"
-          :class="
-            paymentFilter === 'transfer'
-              ? 'bg-primary text-white shadow-xs'
-              : 'bg-white text-zinc-600 border border-zinc-200/70 hover:bg-zinc-50 dark:border-slate-700/60 dark:bg-[#171C2B] dark:text-zinc-300'
-          "
-          @click="paymentFilter = 'transfer'"
-        >
-          Transfer
-        </button>
-        <button
-          type="button"
-          data-testid="filter-pay-card"
-          class="rounded-xl px-3 py-1.5 font-medium whitespace-nowrap transition active:scale-95"
-          :class="
-            paymentFilter === 'card'
-              ? 'bg-primary text-white shadow-xs'
-              : 'bg-white text-zinc-600 border border-zinc-200/70 hover:bg-zinc-50 dark:border-slate-700/60 dark:bg-[#171C2B] dark:text-zinc-300'
-          "
-          @click="paymentFilter = 'card'"
-        >
-          Kartu / Debit
-        </button>
-      </div>
-    </div>
-
-    <!-- Sort Order Filter Row -->
-    <div class="space-y-1">
-      <div class="flex items-center justify-between">
-        <span class="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">Urutan:</span>
-      </div>
-      <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs no-scrollbar">
-        <button
-          type="button"
-          data-testid="filter-sort-newest"
-          class="rounded-xl px-3 py-1.5 font-medium whitespace-nowrap transition active:scale-95 cursor-pointer"
-          :class="
-            sortOrder === 'newest'
-              ? 'bg-primary text-white shadow-xs'
-              : 'bg-white text-zinc-600 border border-zinc-200/70 hover:bg-zinc-50 dark:border-slate-700/60 dark:bg-[#171C2B] dark:text-zinc-300'
-          "
-          @click="sortOrder = 'newest'"
-        >
-          Terbaru
-        </button>
-        <button
-          type="button"
-          data-testid="filter-sort-oldest"
-          class="rounded-xl px-3 py-1.5 font-medium whitespace-nowrap transition active:scale-95 cursor-pointer"
-          :class="
-            sortOrder === 'oldest'
-              ? 'bg-primary text-white shadow-xs'
-              : 'bg-white text-zinc-600 border border-zinc-200/70 hover:bg-zinc-50 dark:border-slate-700/60 dark:bg-[#171C2B] dark:text-zinc-300'
-          "
-          @click="sortOrder = 'oldest'"
-        >
-          Terlama
-        </button>
-        <button
-          type="button"
-          data-testid="filter-sort-highest"
-          class="rounded-xl px-3 py-1.5 font-medium whitespace-nowrap transition active:scale-95 cursor-pointer"
-          :class="
-            sortOrder === 'highest'
-              ? 'bg-primary text-white shadow-xs'
-              : 'bg-white text-zinc-600 border border-zinc-200/70 hover:bg-zinc-50 dark:border-slate-700/60 dark:bg-[#171C2B] dark:text-zinc-300'
-          "
-          @click="sortOrder = 'highest'"
-        >
-          Nominal Tertinggi
-        </button>
-        <button
-          type="button"
-          data-testid="filter-sort-lowest"
-          class="rounded-xl px-3 py-1.5 font-medium whitespace-nowrap transition active:scale-95 cursor-pointer"
-          :class="
-            sortOrder === 'lowest'
-              ? 'bg-primary text-white shadow-xs'
-              : 'bg-white text-zinc-600 border border-zinc-200/70 hover:bg-zinc-50 dark:border-slate-700/60 dark:bg-[#171C2B] dark:text-zinc-300'
-          "
-          @click="sortOrder = 'lowest'"
-        >
-          Nominal Terendah
-        </button>
+          <option value="newest">Urutan: Terbaru</option>
+          <option value="oldest">Urutan: Terlama</option>
+          <option value="highest">Nominal Tertinggi</option>
+          <option value="lowest">Nominal Terendah</option>
+        </select>
+        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-zinc-400">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+          </svg>
+        </div>
       </div>
     </div>
 
