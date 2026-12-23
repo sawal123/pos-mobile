@@ -318,6 +318,75 @@ export async function cloudLogin(email, password) {
   return { ok: true, token, user }
 }
 
+/**
+ * Passwordless cashier login + automatic device pairing via 6-character code.
+ *
+ * @param {object} params
+ * @param {string} params.code
+ * @param {string} params.deviceIdentifier
+ * @param {string} [params.deviceName]
+ * @param {string|null} [params.platform]
+ * @param {string|null} [params.appVersion]
+ * @param {string|null} [params.deviceModel]
+ * @returns {Promise<{ok: boolean, token?: string, user?: object, businessId?: number, outletId?: number, device?: object|null, error?: object}>}
+ */
+export async function cloudCashierCodeLogin({
+  code,
+  deviceIdentifier,
+  deviceName = '',
+  platform = null,
+  appVersion = null,
+  deviceModel = null,
+} = {}) {
+  const normalizedCode = String(code ?? '')
+    .trim()
+    .replace(/[\s-]+/g, '')
+    .toUpperCase()
+
+  const result = await apiRequest('/api/v2/auth/cashier-code', {
+    method: 'POST',
+    body: {
+      code: normalizedCode,
+      device_identifier: deviceIdentifier,
+      device_name: deviceName || undefined,
+      platform: platform || undefined,
+      app_version: appVersion || undefined,
+      device_model: deviceModel || undefined,
+    },
+  })
+
+  if (!result.ok) {
+    return { ok: false, error: result.error }
+  }
+
+  const data = responseData(result)
+  const token = data?.token
+  const user = data?.user
+
+  if (!token || !isValidAuthenticatedUser(user)) {
+    return {
+      ok: false,
+      error: {
+        status: result.status,
+        code: !token ? 'MISSING_TOKEN' : 'MALFORMED_LOGIN_SUCCESS',
+        message: !token
+          ? 'Token not returned by server'
+          : 'Respons login kasir tidak valid.',
+        data: null,
+      },
+    }
+  }
+
+  return {
+    ok: true,
+    token,
+    user,
+    businessId: data?.business_id ?? null,
+    outletId: data?.outlet_id ?? null,
+    device: data?.device ?? null,
+  }
+}
+
 function isValidAuthenticatedUser(user) {
   return (
     user &&

@@ -71,6 +71,55 @@ export function describeLoginError(error) {
   return { kind: CLOUD_LOGIN_ERROR_KIND.UNKNOWN, message: MESSAGES.unknown }
 }
 
+const CASHIER_CODE_MESSAGES = Object.freeze({
+  CASHIER_CODE_INVALID: 'Kode login kasir salah atau tidak ditemukan. Periksa kembali kode dari pemilik.',
+  CASHIER_CODE_ALREADY_USED: 'Kode login ini sudah pernah digunakan. Minta kode baru dari pemilik.',
+  CASHIER_CODE_EXPIRED: 'Kode login sudah kedaluwarsa (berlaku 30 menit). Minta kode baru dari pemilik.',
+  CASHIER_CODE_REVOKED: 'Kode login sudah dibatalkan oleh pemilik. Minta kode baru.',
+  CASHIER_CODE_RATE_LIMITED: 'Terlalu banyak percobaan kode. Tunggu beberapa menit lalu coba lagi.',
+  CASHIER_ACCESS_REVOKED: 'Akses kasir sudah dicabut oleh pemilik. Hubungi pemilik bisnis.',
+  CLOUD_SUBSCRIPTION_REQUIRED: 'Paket Cloud bisnis atau cabang belum aktif. Hubungi pemilik bisnis.',
+  DEVICE_INACTIVE: 'Perangkat ini dinonaktifkan. Minta pemilik mengaktifkannya di Dashboard.',
+  DEVICE_OUTLET_MISMATCH: 'Perangkat ini sudah terdaftar di cabang lain. Minta pemilik memindahkannya di Dashboard.',
+  CLOUD_DEVICE_LIMIT_REACHED: 'Batas perangkat Cloud tercapai. Minta pemilik menonaktifkan perangkat lain atau menambah kuota.',
+})
+
+/**
+ * Curated Indonesian messages for passwordless cashier code login errors.
+ *
+ * @param {object|null|undefined} error Raw error from `apiClient`.
+ * @returns {{kind: string, message: string}}
+ */
+export function describeCashierCodeLoginError(error) {
+  const status = Number(error?.status) || 0
+  const code = typeof error?.code === 'string' ? error.code.toUpperCase() : ''
+
+  if (status === 0 || code === 'NETWORK_ERROR') {
+    return { kind: CLOUD_LOGIN_ERROR_KIND.OFFLINE, message: MESSAGES.offline }
+  }
+
+  if (code && CASHIER_CODE_MESSAGES[code]) {
+    return { kind: code.toLowerCase(), message: CASHIER_CODE_MESSAGES[code] }
+  }
+
+  if (status === 429) {
+    return { kind: 'rate-limited', message: CASHIER_CODE_MESSAGES.CASHIER_CODE_RATE_LIMITED }
+  }
+
+  if (status >= 500 || code === 'MISSING_TOKEN') {
+    return { kind: CLOUD_LOGIN_ERROR_KIND.SERVER, message: MESSAGES.server }
+  }
+
+  if (typeof error?.message === 'string' && error.message.trim() !== '') {
+    return { kind: CLOUD_LOGIN_ERROR_KIND.UNKNOWN, message: error.message.trim() }
+  }
+
+  return {
+    kind: CLOUD_LOGIN_ERROR_KIND.UNKNOWN,
+    message: 'Login kasir gagal. Periksa kode dari pemilik lalu coba lagi.',
+  }
+}
+
 /** Curated Indonesian messages for native Google provider and exchange errors. */
 export function describeGoogleLoginError(error) {
   const status = Number(error?.status) || 0

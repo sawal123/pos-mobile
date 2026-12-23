@@ -9,7 +9,11 @@ const router = useRouter()
 const themeStore = useThemeStore()
 
 function goToCloudLogin() {
-  router.push({ name: 'cloud-onboarding' })
+  router.push({ name: 'cloud-onboarding', query: { role: 'owner' } })
+}
+
+function goToCashierCodeLogin() {
+  router.push({ name: 'cloud-onboarding', query: { role: 'cashier' } })
 }
 
 function goToBusinessSetup() {
@@ -62,12 +66,37 @@ function goToBusinessSetup() {
             <AppIcon name="cloud" class="h-5 w-5" />
           </span>
           <span class="min-w-0 flex-1">
-            <span class="block text-base font-semibold">Sudah punya akun</span>
+            <span class="block text-base font-semibold">Masuk sebagai Owner</span>
             <span class="mt-1 block text-sm leading-relaxed text-ink-secondary">
-              Masuk ke akun Cloud, pilih bisnis &amp; outlet, lalu muat produk dari Cloud.
+              Masuk ke akun Cloud dengan email atau Google, pilih bisnis &amp; outlet, lalu muat produk.
             </span>
           </span>
           <span class="flex size-6 shrink-0 items-center justify-center self-center text-ink-secondary/50 transition group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden="true">
+            <AppIcon name="chevron-right" class="h-5 w-5" />
+          </span>
+        </button>
+
+        <button
+          id="welcome-cashier-code-btn"
+          type="button"
+          role="listitem"
+          data-testid="welcome-cashier-code"
+          class="group flex w-full items-start gap-4 rounded-2xl border border-amber-400/40 bg-card p-4 text-left shadow-sm transition hover:border-amber-500 hover:bg-amber-50/50 active:scale-[0.99] dark:border-amber-500/35 dark:hover:bg-amber-950/20 sm:p-5"
+          @click="goToCashierCodeLogin"
+        >
+          <span
+            class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white"
+            aria-hidden="true"
+          >
+            <AppIcon name="user" class="h-5 w-5" />
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-base font-semibold">Masuk sebagai Kasir</span>
+            <span class="mt-1 block text-sm leading-relaxed text-ink-secondary">
+              Cukup masukkan kode login 6 karakter dari Owner tanpa perlu email atau password.
+            </span>
+          </span>
+          <span class="flex size-6 shrink-0 items-center justify-center self-center text-ink-secondary/50 transition group-hover:translate-x-0.5 group-hover:text-amber-500" aria-hidden="true">
             <AppIcon name="chevron-right" class="h-5 w-5" />
           </span>
         </button>

@@ -11,6 +11,7 @@ import { useTableStore } from '@/stores/tableStore'
 import { usePaymentMethodStore } from '@/stores/paymentMethodStore'
 import {
   cloudLogin,
+  cloudCashierCodeLogin,
   cloudGoogleLogin,
   cloudRegister,
   cloudVerifyOtp,
@@ -36,7 +37,11 @@ import {
   removeTokenIfMatchesDetailed,
 } from '@/services/cloud/tokenRepository'
 import { resolveDeviceIdentifier } from '@/services/cloud/deviceIdentifier'
-import { pairDeviceWithCode as requestDevicePairing } from '@/services/cloud/devicePairingService'
+import {
+  collectDeviceFacts,
+  defaultDeviceName,
+  pairDeviceWithCode as requestDevicePairing,
+} from '@/services/cloud/devicePairingService'
 import { buildSyncReadiness } from '@/services/sync/syncPreconditions'
 import {
   ROLE_CASHIER,
@@ -1212,6 +1217,59 @@ export const useCloudSessionStore = defineStore('cloudSession', () => {
       const message = exception?.message ?? 'Login gagal. Coba lagi.'
       error.value = message
       return { ok: false, error: { status: 0, code: 'LOGIN_FAILED', message, data: null } }
+    } finally {
+      const ownsLoading = isCurrentSessionOperation(operation)
+      finishSessionOperation(operation)
+      if (ownsLoading) loading.value = false
+    }
+  }
+
+  /** Login as a cashier using a 6-character code from the owner (auto-pairs device). */
+  async function loginWithCashierCode({ code, deviceName = '' } = {}) {
+    const canReplaceVerifyCleanup =
+      isClearingEmailChangeContext && activeSessionOperation.value?.kind === 'email_change_verify'
+    if (loading.value && !canReplaceVerifyCleanup) {
+      return { ok: false, error: { status: 0, code: 'REQUEST_IN_PROGRESS' } }
+    }
+    const operation = beginSessionOperation('cashier_code_login', { replace: canReplaceVerifyCleanup })
+    if (!operation) return { ok: false, error: { status: 0, code: 'REQUEST_IN_PROGRESS' } }
+    loading.value = true
+    error.value = null
+    pendingAuthState.value = null
+    let loginResult = null
+
+    try {
+      if (!deviceIdentifier.value) {
+        deviceIdentifier.value = await resolveDeviceIdentifier()
+      }
+      const facts = collectDeviceFacts()
+      loginResult = await cloudCashierCodeLogin({
+        code,
+        deviceIdentifier: deviceIdentifier.value,
+        deviceName: (deviceName && deviceName.trim()) || defaultDeviceName(facts),
+        platform: facts.platform,
+        appVersion: facts.appVersion,
+        deviceModel: facts.deviceModel,
+      })
+      if (!isCurrentSessionOperation(operation)) return staleSessionResult()
+
+      const finalized = await finalizeAuthenticatedLogin(loginResult, {
+        operation,
+        rollbackOnStale: true,
+      })
+
+      if (finalized?.ok && loginResult?.device) {
+        deviceContext.value = loginResult.device
+        registeredDeviceId.value = loginResult.device.id ?? registeredDeviceId.value
+      }
+
+      return finalized
+    } catch (exception) {
+      if (loginResult?.ok) await rollbackStaleSession(loginResult.token, operation)
+      if (!isCurrentSessionOperation(operation)) return staleSessionResult()
+      const message = exception?.message ?? 'Login kasir gagal. Coba lagi.'
+      error.value = message
+      return { ok: false, error: { status: 0, code: 'CASHIER_LOGIN_FAILED', message, data: null } }
     } finally {
       const ownsLoading = isCurrentSessionOperation(operation)
       finishSessionOperation(operation)
@@ -3679,6 +3737,7 @@ export const useCloudSessionStore = defineStore('cloudSession', () => {
     applyBusinessContext,
     invalidateCloudSession: handleInvalidToken,
     login,
+    loginWithCashierCode,
     loginWithGoogle,
     refreshAuthenticationMethods,
     reauthenticateForGoogleLink,

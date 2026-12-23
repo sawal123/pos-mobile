@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 
 import CloudLoginForm from './CloudLoginForm.vue'
+import CloudCashierCodeForm from './CloudCashierCodeForm.vue'
 import CloudRegisterForm from './CloudRegisterForm.vue'
 import CloudForgotPasswordForm from './CloudForgotPasswordForm.vue'
 import CloudResetPasswordForm from './CloudResetPasswordForm.vue'
@@ -40,12 +41,19 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  initialLoginRole: {
+    type: String,
+    default: 'owner',
+    validator: (val) => ['owner', 'cashier'].includes(val),
+  },
 })
 
 const emit = defineEmits([
   'update:modelValue',
   'tab-change',
+  'login-role-change',
   'login-submit',
+  'cashier-code-submit',
   'register-submit',
   'forgot-submit',
   'reset-submit',
@@ -58,11 +66,21 @@ const emit = defineEmits([
 ])
 
 const currentTab = ref(props.modelValue)
+const loginRole = ref(props.initialLoginRole)
 
 watch(
   () => props.modelValue,
   (val) => {
     currentTab.value = val
+  },
+)
+
+watch(
+  () => props.initialLoginRole,
+  (val) => {
+    if (val === 'owner' || val === 'cashier') {
+      loginRole.value = val
+    }
   },
 )
 
@@ -72,8 +90,20 @@ function setTab(tab) {
   emit('tab-change', tab)
 }
 
+function setLoginRole(role) {
+  loginRole.value = role
+  if (role === 'cashier' && currentTab.value !== 'login') {
+    setTab('login')
+  }
+  emit('login-role-change', role)
+}
+
 function handleLoginSubmit(payload) {
   emit('login-submit', payload)
+}
+
+function handleCashierCodeSubmit(payload) {
+  emit('cashier-code-submit', payload)
 }
 
 function handleRegisterSubmit(payload) {
@@ -163,10 +193,61 @@ function handleOffline() {
       </button>
     </div>
 
+    <!-- Role Switcher (Owner vs Kasir) on Login tab -->
+    <div
+      v-if="currentTab === 'login'"
+      class="mb-4 grid grid-cols-2 gap-1.5 rounded-2xl border border-zinc-200/80 bg-zinc-50 p-1"
+      role="tablist"
+      aria-label="Pilih Peran Login"
+      data-testid="login-role-switcher"
+    >
+      <button
+        id="login-role-owner-btn"
+        type="button"
+        role="tab"
+        :aria-selected="loginRole === 'owner'"
+        data-testid="login-role-owner"
+        :class="[
+          'h-9 rounded-xl text-xs font-bold transition-all cursor-pointer',
+          loginRole === 'owner'
+            ? 'bg-primary text-white shadow-xs'
+            : 'text-ink-secondary hover:text-ink-primary',
+        ]"
+        @click="setLoginRole('owner')"
+      >
+        Owner
+      </button>
+      <button
+        id="login-role-cashier-btn"
+        type="button"
+        role="tab"
+        :aria-selected="loginRole === 'cashier'"
+        data-testid="login-role-cashier"
+        :class="[
+          'h-9 rounded-xl text-xs font-bold transition-all cursor-pointer',
+          loginRole === 'cashier'
+            ? 'bg-amber-500 text-white shadow-xs'
+            : 'text-ink-secondary hover:text-ink-primary',
+        ]"
+        @click="setLoginRole('cashier')"
+      >
+        Kasir (Kode)
+      </button>
+    </div>
+
     <!-- Tab Contents -->
     <div class="transition-opacity duration-200">
+      <CloudCashierCodeForm
+        v-if="currentTab === 'login' && loginRole === 'cashier'"
+        :loading="loading"
+        :error-message="errorMessage"
+        :disabled="disabled"
+        @submit="handleCashierCodeSubmit"
+        @switch-to-owner="setLoginRole('owner')"
+      />
+
       <CloudLoginForm
-        v-if="currentTab === 'login'"
+        v-else-if="currentTab === 'login'"
         :loading="loading"
         :error-message="errorMessage"
         :disabled="disabled"

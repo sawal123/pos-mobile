@@ -9,6 +9,7 @@ import BaseCard from '@/components/base/BaseCard.vue'
 import BaseModal from '@/components/base/BaseModal.vue'
 import AppIcon from '@/components/base/AppIcon.vue'
 import {
+  describeCashierCodeLoginError,
   describeForgotPasswordError,
   describeGoogleLoginError,
   describeLoginError,
@@ -85,6 +86,7 @@ const syncReconciliationStore = useSyncReconciliationStore()
 
 // ── Form state ──────────────────────────────────────────────────────────────
 const authMode = ref(route?.query?.tab === 'register' ? 'register' : 'login')
+const loginRole = ref(route?.query?.role === 'cashier' ? 'cashier' : 'owner')
 const email = ref('')
 const password = ref('')
 const showPassword = ref(false)
@@ -150,6 +152,18 @@ onUnmounted(() => {
   recoveryOperationSequence += 1
   void cancelGoogleSignIn()
 })
+
+watch(
+  () => route?.query?.role,
+  (newRole) => {
+    if (newRole === 'cashier') {
+      authMode.value = 'login'
+      loginRole.value = 'cashier'
+    } else if (newRole === 'owner') {
+      loginRole.value = 'owner'
+    }
+  },
+)
 
 watch(
   () => route?.query?.tab,
@@ -1701,6 +1715,28 @@ function handleAuthLogin(payload) {
   email.value = payload.email
   password.value = payload.password
   void handleLogin()
+}
+
+async function handleCashierCodeLogin(payload) {
+  emailChangeCompleted.value = false
+  loginErrorMessage.value = ''
+
+  const result = await cloudStore.loginWithCashierCode({
+    code: payload?.code ?? '',
+    deviceName: payload?.deviceName ?? '',
+  })
+
+  if (!result.ok) {
+    loginErrorMessage.value = describeCashierCodeLoginError(result.error).message
+    return
+  }
+
+  continueAfterCloudLogin(result.businesses)
+}
+
+function handleLoginRoleChange(role) {
+  loginRole.value = role === 'cashier' ? 'cashier' : 'owner'
+  loginErrorMessage.value = ''
 }
 
 function handleAuthRegister(payload) {
@@ -3662,6 +3698,7 @@ onMounted(async () => {
           </div>
           <CloudAuthCard
             v-model="authMode"
+            :initial-login-role="loginRole"
             :loading="cloudStore.loading || googleLoading || recoveryLoading"
             :error-message="
               authMode === 'login'
@@ -3690,6 +3727,8 @@ onMounted(async () => {
             :initial-business-name="registerBusinessName"
             :disabled="cloudStore.loading || googleLoading || recoveryLoading"
             @login-submit="handleAuthLogin"
+            @cashier-code-submit="handleCashierCodeLogin"
+            @login-role-change="handleLoginRoleChange"
             @register-submit="handleAuthRegister"
             @forgot-submit="handleForgotSubmit"
             @reset-submit="handleResetSubmit"
