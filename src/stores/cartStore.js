@@ -304,7 +304,24 @@ export const useCartStore = defineStore('cart', {
       this.customerName = resolvedCustomer.name
       this.customerPhone = resolvedCustomer.phone
       this.customerId = transaction.customerId || transaction.customerSnapshot?.id || null
-      this.appliedPromo = transaction.appliedPromo || null
+      let resolvedPromo = transaction.appliedPromo || null
+      if (!resolvedPromo && transaction.promoSyncId) {
+        const promoStore = usePromoStore()
+        const targetId = String(transaction.promoSyncId).toLowerCase()
+        resolvedPromo =
+          (promoStore.promos || []).find(
+            (p) =>
+              String(p.syncId ?? p.sync_id ?? p.id ?? '').toLowerCase() === targetId,
+          ) || null
+      }
+      this.appliedPromo = resolvedPromo
+      if (!resolvedPromo && Number(transaction.discount || 0) > 0) {
+        this.manualDiscountType = 'fixed'
+        this.manualDiscountValue = Math.round(Number(transaction.discount))
+      } else {
+        this.manualDiscountType = 'fixed'
+        this.manualDiscountValue = 0
+      }
     },
     attachToActiveOrder(transaction) {
       if (!transaction) return

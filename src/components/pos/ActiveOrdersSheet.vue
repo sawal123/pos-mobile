@@ -36,6 +36,28 @@ function getOrderCustomer(order) {
   return resolveTransactionCustomer(order, customerStore)
 }
 
+function getOrderDiscount(order) {
+  return Math.max(0, Number(order?.discount ?? order?.discountAmount ?? order?.discount_amount ?? 0) || 0)
+}
+
+function getOrderTax(order) {
+  return Math.max(0, Number(order?.tax ?? order?.taxAmount ?? order?.tax_amount ?? 0) || 0)
+}
+
+function getOrderSubtotal(order) {
+  const raw = Number(order?.subtotal)
+  if (Number.isFinite(raw) && raw > 0) return raw
+  const itemsSum = (order?.items || []).reduce(
+    (sum, line) => sum + (Number(line.subtotal ?? (Number(line.price ?? 0) * Number(line.qty ?? line.quantity ?? 1))) || 0),
+    0,
+  )
+  return itemsSum > 0 ? itemsSum : (Number(order?.total) || 0)
+}
+
+function getOrderDiscountLabel(order) {
+  return order?.appliedPromo?.name || order?.discountLabel || 'Diskon / Promo'
+}
+
 const feedbackMsg = ref('')
 
 // Payment Modal State
@@ -348,13 +370,49 @@ function viewAllTransactions() {
             </div>
           </div>
 
+          <!-- Discount / Tax Breakdown (shown when order has promo/discount or tax) -->
+          <div
+            v-if="getOrderDiscount(order) > 0 || getOrderTax(order) > 0"
+            data-testid="active-order-price-breakdown"
+            class="border-t border-dashed border-zinc-200/80 py-2 space-y-1 text-xs dark:border-slate-700/70"
+          >
+            <div class="flex items-center justify-between text-ink-secondary">
+              <span>Subtotal</span>
+              <span class="font-mono">{{ formatCurrency(getOrderSubtotal(order)) }}</span>
+            </div>
+            <div
+              v-if="getOrderDiscount(order) > 0"
+              data-testid="active-order-discount-row"
+              class="flex items-center justify-between text-emerald-600 dark:text-emerald-400 font-medium"
+            >
+              <span class="truncate pr-2">{{ getOrderDiscountLabel(order) }}</span>
+              <span class="shrink-0 font-mono font-semibold">-{{ formatCurrency(getOrderDiscount(order)) }}</span>
+            </div>
+            <div
+              v-if="getOrderTax(order) > 0"
+              class="flex items-center justify-between text-ink-secondary"
+            >
+              <span>Pajak</span>
+              <span class="font-mono">+{{ formatCurrency(getOrderTax(order)) }}</span>
+            </div>
+          </div>
+
           <!-- Card Footer: Total & 1-Click Action Buttons -->
           <div class="flex items-center justify-between gap-2 border-t border-zinc-100 pt-2.5 dark:border-slate-800/80">
             <div>
-              <p class="text-[10px] font-medium text-ink-secondary uppercase tracking-wider">Total</p>
-              <p class="font-mono text-sm font-bold text-primary dark:text-indigo-400">
-                {{ formatCurrency(order.total) }}
-              </p>
+              <p class="text-[10px] font-medium text-ink-secondary uppercase tracking-wider">Total Akhir</p>
+              <div class="flex items-baseline gap-2">
+                <p class="font-mono text-sm font-bold text-primary dark:text-indigo-400" data-testid="active-order-total">
+                  {{ formatCurrency(order.total) }}
+                </p>
+                <span
+                  v-if="getOrderDiscount(order) > 0 && getOrderSubtotal(order) > Number(order.total || 0)"
+                  class="font-mono text-[11px] text-zinc-400 line-through"
+                  data-testid="active-order-subtotal-strikethrough"
+                >
+                  {{ formatCurrency(getOrderSubtotal(order)) }}
+                </span>
+              </div>
             </div>
 
             <!-- Action Buttons -->
@@ -476,10 +534,24 @@ function viewAllTransactions() {
         <!-- Body -->
         <div class="flex-1 overflow-y-auto p-4 space-y-4">
           <!-- Total Tagihan -->
-          <div class="rounded-2xl bg-primary/5 p-3.5 border border-primary/15 dark:bg-primary/10 dark:border-primary/20">
+          <div class="rounded-2xl bg-primary/5 p-3.5 border border-primary/15 dark:bg-primary/10 dark:border-primary/20 space-y-1">
             <p class="text-xs font-medium text-ink-secondary">Total Tagihan:</p>
-            <p class="text-2xl font-black text-primary dark:text-indigo-400 font-mono">
-              {{ formatCurrency(selectedOrderForPayment.total) }}
+            <div class="flex items-baseline gap-2">
+              <p class="text-2xl font-black text-primary dark:text-indigo-400 font-mono">
+                {{ formatCurrency(selectedOrderForPayment.total) }}
+              </p>
+              <span
+                v-if="getOrderDiscount(selectedOrderForPayment) > 0 && getOrderSubtotal(selectedOrderForPayment) > Number(selectedOrderForPayment.total || 0)"
+                class="font-mono text-xs text-zinc-400 line-through"
+              >
+                {{ formatCurrency(getOrderSubtotal(selectedOrderForPayment)) }}
+              </span>
+            </div>
+            <p
+              v-if="getOrderDiscount(selectedOrderForPayment) > 0"
+              class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
+            >
+              Termasuk {{ getOrderDiscountLabel(selectedOrderForPayment) }} (-{{ formatCurrency(getOrderDiscount(selectedOrderForPayment)) }})
             </p>
           </div>
 

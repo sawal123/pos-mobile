@@ -29,11 +29,13 @@ const syncOrchestratorStore = useSyncOrchestratorStore()
 
 const isSyncing = ref(false)
 const syncFeedback = ref('')
+const syncNeedsLogin = ref(false)
 
 watch(
   () => props.isOpen,
   async (open) => {
     if (open) {
+      syncNeedsLogin.value = !cloudStore.isAuthenticated
       try {
         await syncPushStore.refreshPendingCount()
         await syncStatusStore.refresh()
@@ -45,9 +47,16 @@ watch(
   { immediate: true },
 )
 
+const isCloudAuthenticated = computed(() => Boolean(cloudStore.isAuthenticated))
+
+const needsCloudLogin = computed(() => {
+  return !isCloudAuthenticated.value || syncNeedsLogin.value
+})
+
 const isCloudMode = computed(() => {
   return Boolean(
-    businessStore.mode === 'cloud' || (cloudStore.isLinked && cloudStore.hasCloudAccess),
+    isCloudAuthenticated.value &&
+      (businessStore.mode === 'cloud' || (cloudStore.isLinked && cloudStore.hasCloudAccess)),
   )
 })
 
@@ -142,9 +151,22 @@ async function handleManualSync() {
     await syncStatusStore.refresh()
 
     if (res?.ok !== false) {
+      syncNeedsLogin.value = false
       syncFeedback.value = 'Sinkronisasi berhasil! Semua data offline telah terkirim ke server.'
     } else {
       const rawMsg = res?.message || res?.error?.message || ''
+      const errCode = res?.code || res?.error?.code || ''
+      const httpStatus = res?.error?.status ?? res?.status ?? null
+      const missingAuth =
+        !cloudStore.isAuthenticated ||
+        httpStatus === 401 ||
+        errCode === 'UNAUTHENTICATED' ||
+        errCode === 'TOKEN_EXPIRED' ||
+        errCode === 'AUTH_REQUIRED' ||
+        rawMsg.includes('Masuk akun Cloud') ||
+        (errCode === 'PRECONDITION_FAILED' && !cloudStore.isAuthenticated)
+      syncNeedsLogin.value = missingAuth
+
       if (
         rawMsg.includes('SYNC_CONTEXT') ||
         rawMsg.includes('DEVICE_IDENTIFIER_MISMATCH') ||
@@ -159,10 +181,17 @@ async function handleManualSync() {
     syncFeedback.value = 'Gagal melakukan sinkronisasi. Periksa koneksi internet Anda.'
   } finally {
     isSyncing.value = false
-    setTimeout(() => {
-      syncFeedback.value = ''
-    }, 4000)
+    if (!syncNeedsLogin.value) {
+      setTimeout(() => {
+        syncFeedback.value = ''
+      }, 4000)
+    }
   }
+}
+
+function goToCloudLogin() {
+  emit('close')
+  router.push('/cloud')
 }
 
 function goToSyncMenu() {
@@ -218,6 +247,43 @@ function goToSyncMenu() {
 
       <!-- Sync Status Section -->
       <div class="space-y-3">
+        <!-- Card 0: Account Logged Out / Not Registered Recommendation -->
+        <div
+          v-if="needsCloudLogin"
+          data-testid="notification-login-recommendation"
+          class="rounded-2xl border border-primary/25 bg-primary/5 p-4 space-y-2.5 dark:border-sky-500/30 dark:bg-sky-950/25"
+        >
+          <div class="flex items-start gap-3">
+            <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary dark:bg-sky-500/20 dark:text-sky-400">
+              <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75"
+                />
+              </svg>
+            </div>
+            <div class="min-w-0 flex-1">
+              <h4 class="text-xs font-bold text-ink-primary dark:text-white">
+                Akun Cloud Belum Masuk / Ter-logout
+              </h4>
+              <p class="text-[11px] text-ink-secondary dark:text-slate-300 mt-0.5 leading-relaxed">
+                Masuk ke akun Cloud (Owner atau Kode Kasir) agar perangkat terdaftar dan data dapat disinkronkan ke server.
+              </p>
+            </div>
+          </div>
+
+          <BaseButton
+            size="sm"
+            variant="primary"
+            data-testid="notification-login-btn"
+            class="w-full text-xs shadow-xs"
+            @click="goToCloudLogin"
+          >
+            Masuk Akun Cloud
+          </BaseButton>
+        </div>
+
         <!-- Card 1: Data Pending Sync -->
         <div
           v-if="pendingCount > 0"
@@ -315,7 +381,24 @@ function goToSyncMenu() {
           </div>
           <div class="flex items-center justify-between text-ink-primary dark:text-slate-200">
             <span class="text-zinc-500 dark:text-slate-400">Mode Operasi:</span>
-            <span class="font-semibold text-sky-600 dark:text-sky-400">{{ isCloudMode ? 'Cloud Mode' : 'Free Mode' }}</span>
+            <span
+              class="font-semibold"
+              :class="
+                isCloudMode
+                  ? 'text-sky-600 dark:text-sky-400'
+                  : (businessStore.mode === 'cloud' && !isCloudAuthenticated
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : 'text-sky-600 dark:text-sky-400')
+              "
+            >
+              {{
+                isCloudMode
+                  ? 'Cloud Mode'
+                  : (businessStore.mode === 'cloud' && !isCloudAuthenticated
+                      ? 'Cloud (Belum Login)'
+                      : 'Free Mode')
+              }}
+            </span>
           </div>
           <div class="flex items-center justify-between text-ink-primary dark:text-slate-200">
             <span class="text-zinc-500 dark:text-slate-400">Auto-Sync Realtime:</span>

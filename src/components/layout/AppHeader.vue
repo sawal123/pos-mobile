@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { useBusinessStore } from '@/stores/businessStore'
 import { useCloudSessionStore } from '@/stores/cloudSessionStore'
@@ -23,6 +23,7 @@ defineProps({
 const emit = defineEmits(['toggleSidebar'])
 
 const route = useRoute()
+const router = useRouter()
 const businessStore = useBusinessStore()
 const cloudStore = useCloudSessionStore()
 const syncPushStore = useSyncPushStore()
@@ -34,6 +35,15 @@ const showNotifications = ref(false)
 const isCloudMode = computed(() => {
   return Boolean(cloudStore.isAuthenticated && businessStore.mode === 'cloud')
 })
+
+const showHeaderLoginButton = computed(() => {
+  if (cloudStore.isAuthenticated) return false
+  return route?.name !== 'cloud' && route?.name !== 'cloud-onboarding'
+})
+
+function goToCloudLogin() {
+  router.push('/cloud')
+}
 
 const pendingCount = computed(() => {
   return (
@@ -125,8 +135,28 @@ const pageTitle = computed(() => {
         </div>
       </div>
 
-      <!-- Right side: Notifications, Theme, Sync, Outlet -->
+      <!-- Right side: Login (when logged out), Notifications, Theme, Sync, Outlet -->
       <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <!-- Quick Login Button when logged out / not connected to Cloud -->
+        <button
+          v-if="showHeaderLoginButton"
+          type="button"
+          data-testid="header-login-btn"
+          class="inline-flex h-8 sm:h-9 shrink-0 items-center gap-1.5 rounded-xl bg-primary px-2.5 sm:px-3 text-[11px] sm:text-xs font-bold text-white shadow-xs transition-all hover:bg-primary-hover active:scale-95 cursor-pointer"
+          title="Masuk Akun Cloud"
+          aria-label="Masuk Akun Cloud"
+          @click="goToCloudLogin"
+        >
+          <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75"
+            />
+          </svg>
+          <span>Masuk</span>
+        </button>
+
         <!-- Notification Bell Icon (Pusat Notifikasi & Pending Sync) -->
         <button
           type="button"

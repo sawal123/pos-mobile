@@ -313,13 +313,11 @@ const editItemsDiscount = computed(() => {
   let disc = Number(transaction.value.discount || 0)
   if (transaction.value.appliedPromo) {
     const promo = transaction.value.appliedPromo
-    const isPercent =
-      promo.discount_type === 'percentage' ||
-      promo.discountType === 'percentage' ||
-      promo.type === 'percentage'
-    if (isPercent) {
-      const rate = Number(promo.discount_value ?? promo.discountValue ?? promo.value ?? 0)
-      disc = Math.round((sub * rate) / 100)
+    const dtype = String(promo.discount_type ?? promo.discountType ?? promo.type ?? '').toLowerCase()
+    if (dtype === 'percent' || dtype === 'percentage') {
+      const rawRate = Number(promo.discount_value ?? promo.discountValue ?? promo.value ?? 0)
+      const basisPoints = rawRate > 100 ? rawRate : Math.round(rawRate * 100)
+      disc = Math.floor((sub * basisPoints) / 10000)
       const maxDisc = Number(promo.max_discount ?? promo.maxDiscount ?? 0)
       if (maxDisc > 0) disc = Math.min(disc, maxDisc)
     }
@@ -361,6 +359,9 @@ function saveEditedItems() {
     items: editableItems.value,
     productStore,
     cashStore,
+    discount: editItemsDiscount.value,
+    tax: editItemsTax.value,
+    total: editItemsTotal.value,
   })
 
   if (res.success) {
