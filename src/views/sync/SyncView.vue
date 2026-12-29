@@ -56,6 +56,7 @@ const isPulling = ref(false)
 const isClearingCache = ref(false)
 const isRecovering = ref(false)
 const isRequeueing = ref(false)
+const isAligningWorkspace = ref(false)
 const syncFeedback = ref(null) // { type: 'success' | 'error', message: string }
 const autoSyncDraft = ref(syncAutoSyncStore.enabled)
 const showAdvancedSyncOptions = ref(false)
@@ -109,8 +110,53 @@ const isAnyBusy = computed(
     isPulling.value ||
     isClearingCache.value ||
     isRecovering.value ||
-    isRequeueing.value,
+    isRequeueing.value ||
+    isAligningWorkspace.value,
 )
+
+const needsWorkspaceAlignment = computed(() =>
+  Boolean(
+    cloudStore.isAuthenticated &&
+      cloudStore.selectedBusiness &&
+      cloudStore.selectedOutlet &&
+      cloudStore.cloudAccess === true &&
+      !cloudStore.isOperationalCloudAccess,
+  ),
+)
+
+async function handleAlignWorkspace() {
+  if (isAligningWorkspace.value) return
+  isAligningWorkspace.value = true
+  syncFeedback.value = null
+  try {
+    let res = null
+    if (cloudStore.requiresBusinessSwitch && typeof cloudStore.confirmBusinessSwitch === 'function') {
+      res = await cloudStore.confirmBusinessSwitch({ migrateFromSource: true })
+    } else if (typeof cloudStore.activateOperationalContext === 'function') {
+      res = await cloudStore.activateOperationalContext({ confirmed: true, migrateFromSource: true })
+    }
+    await syncPushStore.refreshPendingCount()
+    await syncStatusStore.refresh()
+    if (res?.ok) {
+      syncFeedback.value = {
+        type: 'success',
+        message: 'Ruang kerja lokal berhasil diselaraskan dengan bisnis Cloud. Sinkronisasi siap dijalankan!',
+      }
+    } else {
+      syncFeedback.value = {
+        type: 'error',
+        message: res?.message || cloudStore.error || 'Gagal menyelaraskan ruang kerja lokal.',
+      }
+    }
+  } catch (err) {
+    syncFeedback.value = {
+      type: 'error',
+      message: err?.message || 'Gagal menyelaraskan ruang kerja lokal.',
+    }
+  } finally {
+    isAligningWorkspace.value = false
+  }
+}
 
 const lastSyncFormatted = computed(() => {
   // Only a completed push/pull cycle counts as a sync. Falling back to the
@@ -940,6 +986,17 @@ function handleBack() {
       </ul>
 
       <div v-if="!isSyncReady" class="flex flex-wrap items-center gap-2">
+        <BaseButton
+          v-if="needsWorkspaceAlignment"
+          size="sm"
+          variant="primary"
+          data-testid="btn-sync-align-workspace"
+          :disabled="isAnyBusy"
+          :loading="isAligningWorkspace"
+          @click="handleAlignWorkspace"
+        >
+          Selaraskan Ruang Kerja Cloud
+        </BaseButton>
         <BaseButton
           v-if="isDeviceMissing"
           size="sm"

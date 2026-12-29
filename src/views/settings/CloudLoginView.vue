@@ -2423,6 +2423,36 @@ onMounted(async () => {
             </div>
           </div>
         </div>
+        <!-- Workspace Alignment Pending Banner (Cloud active, local workspace awaiting alignment) -->
+        <div
+          v-if="cloudStore.cloudAccess === true && !cloudStore.isOperationalCloudAccess && cloudStore.selectedBusiness"
+          data-testid="cloud-workspace-align-banner"
+          class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200 space-y-2.5"
+        >
+          <div class="flex items-start gap-3">
+            <AppIcon name="alert-circle" class="mt-0.5 size-5 shrink-0 text-amber-600" />
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-semibold">Ruang Kerja Lokal Belum Selaras dengan Bisnis Cloud</p>
+              <p class="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-300">
+                Langganan Cloud sudah aktif, tetapi ruang kerja lokal perangkat ini masih menggunakan identitas lama. Selaraskan ruang kerja agar sinkronisasi dapat berjalan.
+              </p>
+            </div>
+          </div>
+          <BaseButton
+            size="sm"
+            variant="primary"
+            data-testid="cloud-align-workspace-btn"
+            :loading="cloudStore.loading"
+            @click="
+              cloudStore.requiresBusinessSwitch
+                ? (showSwitchModal = true)
+                : handleConfirmBusinessSwitch({ migrateFromSource: true })
+            "
+          >
+            Selaraskan Ruang Kerja Sekarang
+          </BaseButton>
+        </div>
+
         <!-- PREM-M03: link status summary -->
         <div
           id="cloud-link-summary"
