@@ -217,6 +217,12 @@ export function evaluatePromoDiscount(promo, cartItems = [], customer = null) {
   // 4. Calculate discount based on discount_type
   const discountType = promo.discountType ?? promo.discount_type ?? promo.type
   const discountValue = Number(promo.discountValue ?? promo.discount_value ?? 0)
+  const maxDiscount =
+    promo.maxDiscount !== undefined && promo.maxDiscount !== null
+      ? Number(promo.maxDiscount)
+      : promo.max_discount !== undefined && promo.max_discount !== null
+        ? Number(promo.max_discount)
+        : null
   let discount = 0
 
   if (discountType === 'percent') {
@@ -224,14 +230,6 @@ export function evaluatePromoDiscount(promo, cartItems = [], customer = null) {
     // floor(eligibleAmount * basisPoints / 10000)
     const basisPoints = discountValue > 100 ? discountValue : Math.round(discountValue * 100)
     discount = Math.floor((eligibleAmount * basisPoints) / 10000)
-    const maxDiscount = promo.maxDiscount !== undefined && promo.maxDiscount !== null
-      ? Number(promo.maxDiscount)
-      : (promo.max_discount !== undefined && promo.max_discount !== null ? Number(promo.max_discount) : null)
-
-    if (maxDiscount !== null && maxDiscount > 0) {
-      discount = Math.min(discount, maxDiscount)
-    }
-    return Math.max(0, Math.floor(discount))
   } else if (discountType === 'fixed') {
     discount = Math.min(eligibleAmount, discountValue)
   } else if (discountType === 'price_override') {
@@ -240,7 +238,11 @@ export function evaluatePromoDiscount(promo, cartItems = [], customer = null) {
     discount = Math.max(0, eligibleAmount - targetOverrideTotal)
   }
 
-  return Math.max(0, Math.round(discount))
+  if (maxDiscount !== null && maxDiscount > 0) {
+    discount = Math.min(discount, maxDiscount)
+  }
+
+  return Math.max(0, Math.min(totalSubtotal, Math.floor(discount)))
 }
 
 function generatePromoSyncId() {

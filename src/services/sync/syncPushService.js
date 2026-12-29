@@ -1053,13 +1053,25 @@ export function createSyncPushService({
 
           if (plannedFingerprint !== null && currentFingerprint === plannedFingerprint) {
             const remaining = await activeQueueService.countPending()
+            const savedViolations = Array.isArray(existingEnvelope.rejectionViolations)
+              ? existingEnvelope.rejectionViolations
+              : []
+            const savedViolationSummary =
+              savedViolations.length > 0
+                ? ` (${savedViolations
+                    .slice(0, 3)
+                    .map((v) => `${v?.entity || 'sync'}: ${v?.reason || v?.operation || 'ditolak'}`)
+                    .join(', ')})`
+                : ''
+            const rejectedPendingMessage =
+              `Pengiriman sebelumnya ditolak server${savedViolationSummary}. Menunggu perubahan peran/izin atau data lokal sebelum mencoba lagi.`
             return {
               ok: false,
               code: 'SYNC_ENVELOPE_REJECTED_PENDING_CONTEXT_CHANGE',
-              message:
-                'Pengiriman sebelumnya ditolak server. Menunggu perubahan peran/izin atau data lokal sebelum mencoba lagi.',
+              message: rejectedPendingMessage,
               policy,
               rejectionCode: existingEnvelope.rejectionCode,
+              violations: savedViolations,
               remaining,
               sentQueueIds: [],
               removedQueueIds: [],
@@ -1070,8 +1082,7 @@ export function createSyncPushService({
               warnings: [],
               error: {
                 code: 'SYNC_ENVELOPE_REJECTED_PENDING_CONTEXT_CHANGE',
-                message:
-                  'Pengiriman sebelumnya ditolak server. Menunggu perubahan peran/izin atau data lokal.',
+                message: rejectedPendingMessage,
               },
             }
           }
@@ -2239,6 +2250,8 @@ export function createSyncPushService({
               ...envelope,
               acceptance: 'rejected',
               rejectionCode: responseCode,
+              rejectionViolations: Array.isArray(violations) ? violations : [],
+              rejectionMessage,
               rejectionAt: new Date().toISOString(),
               rejectionFingerprint: buildPushConditionFingerprint({
                 policy,
