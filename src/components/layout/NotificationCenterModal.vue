@@ -79,6 +79,18 @@ async function handleManualSync() {
   syncFeedback.value = ''
 
   try {
+    if (
+      cloudStore.isAuthenticated &&
+      (!cloudStore.isOperationalCloudAccess || !cloudStore.selectedOutlet) &&
+      typeof cloudStore.refreshContext === 'function'
+    ) {
+      try {
+        await cloudStore.refreshContext()
+      } catch {
+        // non-blocking
+      }
+    }
+
     if (cloudStore.adapter) {
       if (typeof cloudStore.adapter.loadSyncPullBinding === 'function') {
         try {

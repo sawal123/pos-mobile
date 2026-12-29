@@ -3545,6 +3545,21 @@ export const useCloudSessionStore = defineStore('cloudSession', () => {
           }
         }
 
+        // If Cloud access just became active (e.g. after subscription renewal) and no
+        // outlet was selected yet, auto-select the primary/first active Cloud outlet
+        // so sync preconditions and operational workspace activate seamlessly.
+        if (!selectedOutlet.value && match.cloud_access === true) {
+          const activeCloudOutlets = (match.outlets ?? []).filter(
+            (o) => o.status === 'active' && o.cloud_access !== false,
+          )
+          const autoOutlet =
+            activeCloudOutlets.find((o) => o.is_primary) || activeCloudOutlets[0] || null
+          if (autoOutlet) {
+            selectedOutlet.value = toSelectedOutlet(autoOutlet)
+            cloudAccess.value = true
+          }
+        }
+
         if (selectedOutlet.value) {
           deviceResolution = resolveDeviceFromContext()
         }

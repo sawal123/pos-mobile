@@ -247,6 +247,20 @@ const totalQty = computed(() => {
   return Number.isInteger(sum) ? sum : Number(sum.toFixed(1))
 })
 
+const inCartProductIds = computed(() => {
+  const ids = new Set()
+  for (const item of items.value) {
+    if (item.productId != null) ids.add(String(item.productId))
+    if (item.id != null) {
+      const rawId = String(item.id)
+      ids.add(rawId)
+      const baseId = rawId.split('::')[0]
+      if (baseId) ids.add(baseId)
+    }
+  }
+  return ids
+})
+
 const showCartSheet = ref(false)
 const showPromoModal = ref(false)
 const showVariantSheet = ref(false)
@@ -647,6 +661,7 @@ async function handleCheckout(options = {}) {
               v-for="product in filteredProducts"
               :key="product.id"
               :product="product"
+              :in-cart="inCartProductIds.has(String(product.id))"
               @add="handleProductAdd"
             />
           </div>

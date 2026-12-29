@@ -10,6 +10,10 @@ const props = defineProps({
     type: Object,
     required: true,
   },
+  inCart: {
+    type: Boolean,
+    default: false,
+  },
 })
 
 const emit = defineEmits(['add'])
@@ -147,12 +151,48 @@ const effectivePrice = computed(() => {
 
           <BaseButton
             size="sm"
-            class="h-10 min-w-10 rounded-2xl px-0 text-lg font-bold shadow-sm shadow-primary/25 cursor-pointer"
+            class="h-10 min-w-10 rounded-2xl px-0 shadow-sm shadow-primary/25 cursor-pointer"
             :disabled="isOutOfStock(product)"
-            aria-label="Tambah item"
+            :aria-label="inCart ? 'Tambah lagi ke keranjang' : 'Masukkan ke keranjang'"
+            :title="inCart ? 'Tambah lagi ke keranjang' : 'Masukkan ke keranjang'"
             @click.stop="handleAdd"
           >
-            +
+            <!-- Shopping Cart Plus (already in cart) -->
+            <svg
+              v-if="inCart"
+              data-testid="product-card-cart-plus-icon"
+              class="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="8" cy="21" r="1" />
+              <circle cx="19" cy="21" r="1" />
+              <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+              <path d="M13 6v4" />
+              <path d="M11 8h4" />
+            </svg>
+            <!-- Shopping Cart (not yet in cart) -->
+            <svg
+              v-else
+              data-testid="product-card-cart-icon"
+              class="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="8" cy="21" r="1" />
+              <circle cx="19" cy="21" r="1" />
+              <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+            </svg>
           </BaseButton>
         </div>
       </div>

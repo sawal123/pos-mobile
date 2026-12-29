@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { useCloudSessionStore } from '@/stores/cloudSessionStore'
 import { useSyncPushStore } from '@/stores/syncPushStore'
 import { useSyncStatusStore } from '@/stores/syncStatusStore'
 import { useSyncReconciliationStore } from '@/stores/syncReconciliationStore'
@@ -14,6 +15,7 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue'])
 
+const cloudStore = useCloudSessionStore()
 const syncPushStore = useSyncPushStore()
 const syncStatusStore = useSyncStatusStore()
 const syncReconciliationStore = useSyncReconciliationStore()
@@ -134,6 +136,18 @@ async function handleSyncNow() {
   actionLoading.value = true
   feedbackMessage.value = null
   try {
+    if (
+      cloudStore.isAuthenticated &&
+      (!cloudStore.isOperationalCloudAccess || !cloudStore.selectedOutlet) &&
+      typeof cloudStore.refreshContext === 'function'
+    ) {
+      try {
+        await cloudStore.refreshContext()
+      } catch {
+        // non-blocking
+      }
+    }
+
     try {
       if (typeof syncConflictStore.autoResolveAll === 'function') {
         await syncConflictStore.autoResolveAll()
