@@ -251,7 +251,7 @@ describe('CloudLoginView Disconnect & Cache Wipe', () => {
     await flushPromises()
 
     // Disconnect button
-    const disconnectBtn = wrapper.find('#cloud-disconnect-btn')
+    const disconnectBtn = wrapper.find('#cloud-logout-btn')
     expect(disconnectBtn.exists()).toBe(true)
 
     // Open confirmation

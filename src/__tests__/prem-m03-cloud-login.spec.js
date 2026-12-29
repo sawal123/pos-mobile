@@ -537,7 +537,7 @@ describe('disconnect', () => {
     expect(wrapper.find('#cloud-logged-in').exists()).toBe(true)
     expect(wrapper.find('[data-testid="cloud-disconnect-modal"]').exists()).toBe(false)
 
-    await wrapper.find('#cloud-disconnect-btn').trigger('click')
+    await wrapper.find('#cloud-logout-btn').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-testid="cloud-disconnect-modal"]').exists()).toBe(true)
     // Still linked until the user confirms

@@ -301,6 +301,9 @@ const localBusinessName = computed(() => businessStore.name || 'Bisnis lokal ini
 const cloudAccountEmail = computed(() => cloudStore.user?.email || '—')
 
 const cloudSubscriptionLabel = computed(() => {
+  if (!cloudStore.cloudAccess) {
+    return subscriptionStore.status === 'free' ? 'Free' : 'Cloud (Belum Aktif)'
+  }
   if (subscriptionStore.status === 'free') return 'Free'
   return subscriptionStore.planLabel || subscriptionStore.status
 })
@@ -1795,6 +1798,12 @@ function goToSubscription() {
 
 async function advanceAfterBusiness(biz) {
   if (!biz.cloud_access) {
+    const visibleOutlets = (biz.outlets ?? []).filter((o) => o.status !== 'inactive')
+    const defaultOutlet =
+      visibleOutlets.find((o) => o.is_primary) || visibleOutlets[0] || null
+    if (defaultOutlet && !cloudStore.selectedOutlet) {
+      await cloudStore.selectOutlet(defaultOutlet.id).catch(() => null)
+    }
     step.value = 'done'
     return
   }
@@ -2012,8 +2021,19 @@ async function handleRestoreOfflineDataToCloud() {
   try {
     const res = await cloudStore.restoreOfflineDataIntoCloud()
     if (res.ok) {
-      restoreSuccessMessage.value = `Berhasil memulihkan ${res.addedProductsCount ?? res.productsCount ?? 0} produk dan ${res.addedTransactionsCount ?? res.transactionsCount ?? 0} transaksi ke akun Cloud ini!`
+      const addedProducts = Number(res.addedProductsCount ?? res.productsCount ?? 0)
+      const addedTransactions = Number(res.addedTransactionsCount ?? res.transactionsCount ?? 0)
+      if (addedProducts === 0 && addedTransactions === 0) {
+        restoreSuccessMessage.value = 'Semua data lokal sudah selaras dengan akun Cloud ini.'
+      } else {
+        restoreSuccessMessage.value = `Berhasil memulihkan ${addedProducts} produk dan ${addedTransactions} transaksi ke akun Cloud ini!`
+      }
       await checkOfflineBackupFootprint()
+      if (addedProducts === 0 && addedTransactions === 0) {
+        setTimeout(() => {
+          offlineBackupFootprint.value = null
+        }, 2500)
+      }
       if (canSync.value) {
         void syncPushStore.pushNow().catch(() => null)
       }
@@ -2317,16 +2337,30 @@ onMounted(async () => {
         <div
           v-if="offlineBackupFootprint"
           id="offline-recovery-banner"
-          class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+          class="rounded-2xl border p-4 transition-colors"
+          :class="
+            restoreSuccessMessage
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200'
+              : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200'
+          "
         >
           <div class="flex items-start gap-3">
-            <AppIcon name="alert-circle" class="mt-0.5 size-5 shrink-0 text-amber-600" />
+            <AppIcon
+              :name="restoreSuccessMessage ? 'check' : 'alert-circle'"
+              class="mt-0.5 size-5 shrink-0"
+              :class="restoreSuccessMessage ? 'text-emerald-600' : 'text-amber-600'"
+            />
             <div class="min-w-0 flex-1">
-              <p class="text-sm font-semibold">Ditemukan Data Offline Tersimpan</p>
-              <p class="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-300">
+              <p class="text-sm font-semibold">
+                {{ restoreSuccessMessage ? 'Data Offline Selesai Diselaraskan' : 'Ditemukan Data Offline Tersimpan' }}
+              </p>
+              <p
+                v-if="!restoreSuccessMessage"
+                class="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-300"
+              >
                 Perangkat ini memiliki {{ offlineBackupFootprint.products }} produk dan {{ offlineBackupFootprint.transactions }} transaksi dari mode offline sebelum login.
               </p>
-              <div v-if="restoreSuccessMessage" class="mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+              <div v-if="restoreSuccessMessage" class="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
                 {{ restoreSuccessMessage }}
               </div>
               <div v-else class="mt-3 flex flex-wrap gap-2">
@@ -2392,14 +2426,19 @@ onMounted(async () => {
         <!-- PREM-M03: link status summary -->
         <div
           id="cloud-link-summary"
-          class="rounded-2xl border border-zinc-200/80 bg-white px-4 py-4"
+          class="rounded-2xl border border-zinc-200/80 bg-white px-4 py-4 dark:border-slate-800 dark:bg-[#1B2133]"
         >
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2">
             <span class="text-sm font-semibold text-ink-primary">Bisnis aktif</span>
             <span
-              class="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700"
+              class="inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide"
+              :class="
+                cloudStore.cloudAccess
+                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+              "
             >
-              Terhubung
+              {{ cloudStore.cloudAccess ? 'Terhubung' : 'Mode Lokal' }}
             </span>
           </div>
           <dl class="mt-4 space-y-3 text-sm text-ink-secondary">
@@ -2466,7 +2505,31 @@ onMounted(async () => {
             </p>
           </div>
 
-          <div class="mt-3 flex flex-wrap gap-2">
+          <!-- Clear Primary Next-Step Actions -->
+          <div class="mt-4 flex flex-col sm:flex-row gap-2">
+            <BaseButton
+              id="cloud-done-go-pos-btn"
+              data-testid="cloud-done-go-pos"
+              size="sm"
+              variant="primary"
+              class="flex-1"
+              @click="router.push({ name: 'pos' })"
+            >
+              {{ cloudStore.cloudAccess ? 'Mulai Kasir (POS) →' : 'Lanjut ke Kasir (Mode Lokal) →' }}
+            </BaseButton>
+            <BaseButton
+              v-if="!cloudStore.cloudAccess"
+              id="cloud-activate-subscription-btn"
+              data-testid="cloud-activate-subscription"
+              size="sm"
+              variant="secondary"
+              @click="goToSubscription"
+            >
+              Aktifkan Cloud Sync
+            </BaseButton>
+          </div>
+
+          <div class="mt-3 flex flex-wrap gap-2 border-t border-zinc-100 pt-3 dark:border-slate-800">
             <BaseButton
               v-if="!isCashierRole && (isOwnerRole || allBusinessOutlets.length > 1)"
               id="cloud-switch-outlet-btn"
@@ -2489,21 +2552,13 @@ onMounted(async () => {
               Pasangkan Perangkat (4 Digit)
             </BaseButton>
             <BaseButton
+              v-if="cloudStore.cloudAccess"
               id="cloud-manage-subscription"
               size="sm"
               variant="secondary"
               @click="goToSubscription"
             >
               Langganan
-            </BaseButton>
-            <BaseButton
-              id="cloud-disconnect-btn"
-              size="sm"
-              variant="danger"
-              :disabled="isAnySyncOperationBusy"
-              @click="requestDisconnect"
-            >
-              Putuskan
             </BaseButton>
           </div>
         </div>
@@ -3343,9 +3398,9 @@ onMounted(async () => {
         <p
           v-if="!cloudStore.cloudAccess"
           id="cloud-no-access-notice"
-          class="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-700"
+          class="rounded-2xl border border-amber-200/80 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
         >
-          Subscription Anda tidak memiliki akses Cloud Sync. POS lokal tetap dapat digunakan.
+          Paket bisnis ini belum mengaktifkan Cloud Sync. Anda tetap bisa langsung berjualan di POS lokal, atau aktifkan paket Cloud untuk sinkronisasi antar perangkat.
         </p>
 
         <!-- Device registration error -->
@@ -3357,15 +3412,19 @@ onMounted(async () => {
           {{ cloudStore.error }}
         </p>
 
-        <BaseButton
-          id="cloud-logout-btn"
-          variant="danger"
-          :disabled="isAnySyncOperationBusy"
-          :loading="cloudStore.loading"
-          @click="requestDisconnect"
-        >
-          Putuskan
-        </BaseButton>
+        <div class="pt-1 border-t border-zinc-100 dark:border-slate-800">
+          <BaseButton
+            id="cloud-logout-btn"
+            variant="ghost"
+            size="sm"
+            class="w-full border border-rose-200/80 text-rose-600 hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/30"
+            :disabled="isAnySyncOperationBusy"
+            :loading="cloudStore.loading"
+            @click="requestDisconnect"
+          >
+            Keluar / Putuskan Akun
+          </BaseButton>
+        </div>
       </BaseCard>
 
       <!-- SELECT BUSINESS -->
