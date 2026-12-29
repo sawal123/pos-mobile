@@ -377,6 +377,24 @@ async function handleSyncNow() {
           result = await syncPushStore.pushNow()
         }
 
+        // Explicit manual sync should clear a stale 403 rejection marker and retry
+        // once against the server (background auto-sync keeps its anti-loop guard).
+        if (
+          result?.ok === false &&
+          (result.code === 'SYNC_ENVELOPE_REJECTED_PENDING_CONTEXT_CHANGE' ||
+            result.push?.code === 'SYNC_ENVELOPE_REJECTED_PENDING_CONTEXT_CHANGE')
+        ) {
+          setProgress(50, 'Mengirim ulang antrean setelah penolakan sebelumnya...')
+          const forcedPush = await syncPushStore.pushNow({ force: true, forceReplan: true })
+          if (forcedPush?.ok) {
+            setProgress(80, 'Menarik pembaruan data dari Cloud...')
+            await syncPullStore.pullNow()
+            result = { ok: true }
+          } else {
+            result = forcedPush
+          }
+        }
+
         setProgress(60, 'Memverifikasi status antrean data...')
         // Perangkat yang belum pernah memuat data Cloud tidak bisa push/pull
         // reguler. Jika ada data offline yang menunggu dikirim, auto-stage bootstrap

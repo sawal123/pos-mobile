@@ -119,8 +119,27 @@ async function handleManualSync() {
       const pullRes = await syncPullStore.pullNow()
       res = {
         ok: pushRes?.ok !== false && pullRes?.ok !== false,
+        code: pushRes?.code || pullRes?.code,
         error: pushRes?.error || pullRes?.error,
         message: pushRes?.message || pullRes?.message,
+      }
+    }
+
+    // Explicit manual sync should clear a stale 403 rejection marker and retry
+    // against the server (background auto-sync still keeps its anti-loop guard).
+    const isRejectedPendingContext =
+      res?.ok === false &&
+      (res.code === 'SYNC_ENVELOPE_REJECTED_PENDING_CONTEXT_CHANGE' ||
+        res.push?.code === 'SYNC_ENVELOPE_REJECTED_PENDING_CONTEXT_CHANGE')
+
+    if (isRejectedPendingContext) {
+      const pushRes = await syncPushStore.pushNow({ force: true, forceReplan: true })
+      const pullRes = pushRes?.ok !== false ? await syncPullStore.pullNow() : null
+      res = {
+        ok: pushRes?.ok !== false && (!pullRes || pullRes?.ok !== false),
+        code: pushRes?.ok === false ? pushRes?.code : pullRes?.code,
+        error: pushRes?.ok === false ? pushRes?.error : pullRes?.error,
+        message: pushRes?.ok === false ? pushRes?.message : pullRes?.message,
       }
     }
 
