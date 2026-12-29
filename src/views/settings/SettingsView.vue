@@ -1157,187 +1157,272 @@ async function handleRestoreFileChange(event) {
         title="Akun Cloud"
         :summary="cloudAccountSubtitle"
         icon="cloud"
+        :icon-box-class="cloudLinked ? 'bg-primary/10 text-primary dark:bg-indigo-500/15 dark:text-indigo-400' : 'bg-surface text-ink-secondary'"
+        :badge-label="cloudLinked ? 'Terhubung' : 'Belum terhubung'"
+        :badge-class="
+          cloudLinked
+            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+            : 'bg-zinc-100 text-zinc-600 dark:bg-slate-800 dark:text-slate-300'
+        "
+        badge-testid="cloud-account-status"
         :open="activeSection === 'cloud'"
         @toggle="toggleSection('cloud')"
       >
+        <template #icon>
+          <svg
+            v-if="cloudLinked"
+            class="h-5 w-5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+            <path d="m9 14 2 2 4-4" />
+          </svg>
+          <AppIcon v-else name="cloud" />
+        </template>
+        <template #summary>
+          <template v-if="cloudLinked">
+            <span data-testid="cloud-account-email">{{ cloudAccount }}</span>
+            <span class="mx-1">·</span>
+            <span data-testid="cloud-account-business">{{ cloudStore.selectedBusiness?.name ?? '-' }}</span>
+          </template>
+          <template v-else>{{ cloudAccountSubtitle }}</template>
+        </template>
+
         <!-- Cloud account (PREM-M03) -->
-        <div class="space-y-3" data-testid="cloud-account-card">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-3">
-              <span
-                class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary"
-              >
-                <AppIcon name="cloud" />
-              </span>
-              <div class="min-w-0">
-                <p class="text-xs uppercase tracking-[0.16em] text-ink-secondary">Akun Cloud</p>
-                <h3
-                  class="truncate text-base font-semibold text-ink-primary"
-                  data-testid="cloud-account-status"
+        <div class="space-y-4" data-testid="cloud-account-card">
+          <template v-if="cloudLinked">
+            <!-- 3-Column Metadata Summary -->
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <p class="text-xs font-medium text-ink-secondary">Paket</p>
+                <p
+                  class="mt-1 text-sm font-bold"
+                  :class="
+                    cloudStore.cloudAccess
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-amber-600 dark:text-amber-400'
+                  "
+                  data-testid="cloud-access-status"
                 >
-                  {{ cloudLinked ? 'Terhubung' : 'Belum terhubung' }}
-                </h3>
-              </div>
-            </div>
-            <span
-              class="rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide"
-              :class="cloudLinked ? 'bg-emerald-100 text-emerald-700' : 'bg-zinc-100 text-zinc-600'"
-              data-testid="cloud-account-badge"
-            >
-              {{ cloudLinked ? 'Cloud' : 'Lokal' }}
-            </span>
-          </div>
-
-          <dl v-if="cloudLinked" class="space-y-1 text-xs text-ink-secondary">
-            <div class="flex items-start justify-between gap-4">
-              <dt class="shrink-0">Akun</dt>
-              <dd
-                class="min-w-0 break-words text-right font-medium text-ink-primary"
-                data-testid="cloud-account-email"
-              >
-                {{ cloudAccount }}
-              </dd>
-            </div>
-            <div class="flex items-start justify-between gap-4">
-              <dt class="shrink-0">Bisnis Cloud</dt>
-              <dd
-                class="min-w-0 break-words text-right font-medium text-ink-primary"
-                data-testid="cloud-account-business"
-              >
-                {{ cloudStore.selectedBusiness?.name ?? '-' }}
-              </dd>
-            </div>
-            <div v-if="!isCashier" class="flex items-start justify-between gap-4">
-              <dt class="shrink-0">Subscription</dt>
-              <dd
-                class="min-w-0 break-words text-right font-medium text-ink-primary"
-                data-testid="cloud-account-subscription"
-              >
-                {{ cloudSubscriptionLabel }}
-              </dd>
-            </div>
-            <div class="flex items-start justify-between gap-4">
-              <dt class="shrink-0">Status diperiksa</dt>
-              <dd
-                class="min-w-0 break-words text-right font-medium text-ink-primary"
-                data-testid="cloud-account-checked"
-              >
-                {{ cloudCheckedLabel }}
-              </dd>
-            </div>
-          </dl>
-
-          <p v-else class="text-xs text-ink-secondary">
-            Hubungkan POS ini dengan akun Cloud dan Dashboard. POS tetap dapat digunakan tanpa
-            Cloud.
-          </p>
-
-          <div class="flex flex-wrap gap-2">
-            <BaseButton
-              v-if="!cloudLinked"
-              size="sm"
-              data-testid="cloud-login-entry"
-              @click="goToCloud"
-            >
-              {{ cloudStore.isAuthenticated ? 'Pilih Bisnis / Kelola Akun' : 'Masuk' }}
-            </BaseButton>
-            <BaseButton
-              v-else
-              size="sm"
-              variant="secondary"
-              data-testid="settings-cloud-account-entry"
-              @click="goToCloud"
-            >
-              Kelola Akun / Ganti Email
-            </BaseButton>
-            <BaseButton
-              v-if="cloudStore.isAuthenticated"
-              size="sm"
-              variant="danger"
-              data-testid="cloud-disconnect"
-              @click="showDisconnectConfirm = true"
-            >
-              Logout / Putuskan
-            </BaseButton>
-          </div>
-
-          <!-- Offline Recovery in Akun Cloud -->
-          <div
-            v-if="cloudLinked && offlineBackupFootprint && (offlineBackupFootprint.products > 0 || offlineBackupFootprint.transactions > 0)"
-            class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
-            data-testid="settings-offline-recovery-banner"
-          >
-            <div class="flex items-start gap-3">
-              <AppIcon name="alert-circle" class="mt-0.5 size-5 shrink-0 text-amber-600" />
-              <div class="min-w-0 flex-1">
-                <p class="text-sm font-semibold">Ditemukan Data Offline Tersimpan</p>
-                <p class="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-300">
-                  Perangkat ini memiliki {{ offlineBackupFootprint.products }} produk dan {{ offlineBackupFootprint.transactions }} transaksi dari mode offline sebelum login.
+                  <span v-if="!isCashier && isPremium" data-testid="subscription-plan">{{ subscriptionStore.planLabel }}</span>
+                  <span v-else data-testid="cloud-account-subscription">{{ cloudSubscriptionLabel }}</span>
+                  <span class="ml-1">{{ cloudAccessLabel }}</span>
                 </p>
-                <div v-if="restoreOfflineFeedback" class="mt-2 text-xs font-semibold" :class="restoreOfflineFeedback.type === 'success' ? 'text-emerald-700 dark:text-emerald-300' : 'text-danger'">
-                  {{ restoreOfflineFeedback.message }}
-                </div>
-                <div v-else class="mt-3 flex flex-wrap gap-2">
-                  <BaseButton
-                    size="sm"
-                    variant="primary"
-                    :loading="isRestoringOffline"
-                    @click="handleRestoreOfflineDataToCloud"
-                  >
-                    <AppIcon name="download" class="mr-1.5 size-4" />
-                    Pulihkan Data Offline ke Akun Cloud Ini
-                  </BaseButton>
-                </div>
+                <p
+                  v-if="!isCashier && subscriptionStatus === 'unverified' && subscriptionStore.entitlement.plan"
+                  class="mt-0.5 text-[11px] text-ink-secondary"
+                  data-testid="subscription-last-known-plan"
+                >
+                  Paket terakhir: {{ subscriptionStore.planLabel }}
+                </p>
+              </div>
+              <div>
+                <p class="text-xs font-medium text-ink-secondary">Berlaku Hingga</p>
+                <p
+                  v-if="!isCashier && isPremium && expiresAtLabel"
+                  class="mt-1 text-sm font-bold text-ink-primary dark:text-white"
+                  data-testid="subscription-expiry"
+                >
+                  {{ expiresAtLabel }}
+                </p>
+                <p v-else class="mt-1 text-sm font-bold text-ink-primary dark:text-white">
+                  {{ expiresAtLabel || '-' }}
+                </p>
+              </div>
+              <div>
+                <p class="text-xs font-medium text-ink-secondary">Diperiksa</p>
+                <p
+                  class="mt-1 text-sm font-bold text-ink-primary dark:text-white"
+                  data-testid="last-sync-status"
+                >
+                  <span class="sr-only">Status diperiksa: </span>{{ lastSyncLabel || cloudCheckedLabel }}
+                </p>
               </div>
             </div>
-          </div>
-          <p
-            v-if="!isCashier && isPremium"
-            class="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
-            data-testid="subscription-plan"
-          >
-            Paket {{ subscriptionStore.planLabel }}
-          </p>
 
-          <p
-            v-if="!isCashier && isPremium && expiresAtLabel"
-            class="text-xs text-ink-secondary"
-            data-testid="subscription-expiry"
-          >
-            Berakhir pada {{ expiresAtLabel }}
-          </p>
+            <!-- Offline Recovery in Akun Cloud -->
+            <div
+              v-if="offlineBackupFootprint && (offlineBackupFootprint.products > 0 || offlineBackupFootprint.transactions > 0)"
+              class="rounded-2xl border border-amber-200/80 bg-amber-50/90 p-4 space-y-3 dark:border-amber-900/60 dark:bg-amber-950/35"
+              data-testid="settings-offline-recovery-banner"
+            >
+              <div class="space-y-1">
+                <p class="flex items-center gap-2 text-sm font-bold text-amber-950 dark:text-amber-200">
+                  <svg
+                    class="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" />
+                    <path d="M12 12v9" />
+                    <path d="m16 16-4-4-4 4" />
+                  </svg>
+                  <span>
+                    <template v-if="offlineBackupFootprint.products > 0 && offlineBackupFootprint.transactions > 0">
+                      {{ offlineBackupFootprint.products }} produk &amp; {{ offlineBackupFootprint.transactions }} transaksi offline ditemukan
+                    </template>
+                    <template v-else-if="offlineBackupFootprint.products > 0">
+                      {{ offlineBackupFootprint.products }} produk offline ditemukan
+                    </template>
+                    <template v-else>
+                      {{ offlineBackupFootprint.transactions }} transaksi offline ditemukan
+                    </template>
+                  </span>
+                </p>
+                <p class="text-xs text-amber-900/80 dark:text-amber-300/90">
+                  Simpan data perangkat ke akun Cloud ini.
+                </p>
+              </div>
+              <div
+                v-if="restoreOfflineFeedback"
+                class="text-xs font-semibold"
+                :class="restoreOfflineFeedback.type === 'success' ? 'text-emerald-700 dark:text-emerald-300' : 'text-danger'"
+              >
+                {{ restoreOfflineFeedback.message }}
+              </div>
+              <button
+                v-else
+                type="button"
+                :disabled="isRestoringOffline"
+                class="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-primary-light active:scale-[0.99] disabled:opacity-50 cursor-pointer"
+                @click="handleRestoreOfflineDataToCloud"
+              >
+                <AppIcon name="download" class="h-4 w-4 shrink-0" />
+                <span>{{ isRestoringOffline ? 'Memulihkan...' : 'Pulihkan Data' }}</span>
+              </button>
+            </div>
 
-          <p
-            v-if="!isCashier && subscriptionStatus === 'unverified' && subscriptionStore.entitlement.plan"
-            class="mt-1 text-xs text-ink-secondary"
-            data-testid="subscription-last-known-plan"
-          >
-            Paket terakhir: {{ subscriptionStore.planLabel }}
-          </p>
+            <!-- Action Navigation Rows -->
+            <div class="divide-y divide-zinc-200/70 border-y border-zinc-200/80 dark:divide-slate-800 dark:border-slate-800">
+              <div class="py-1">
+                <SettingsMenuItem
+                  icon="sync"
+                  title="Sinkronisasi"
+                  :subtitle="
+                    isSyncUnlocked
+                      ? 'Sinkronkan data ke cloud'
+                      : !cloudStore.isAuthenticated
+                        ? 'Memerlukan Login & Premium'
+                        : 'Memerlukan Premium'
+                  "
+                  testid="settings-menu-sync"
+                  :locked="isSyncLocked"
+                  @select="handleSyncSelect"
+                />
+              </div>
+              <button
+                type="button"
+                data-testid="settings-cloud-account-entry"
+                class="flex w-full items-center justify-between gap-3 py-3.5 px-1 text-left transition hover:bg-surface/60 cursor-pointer"
+                @click="goToCloud"
+              >
+                <span class="flex items-center gap-3 min-w-0">
+                  <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-secondary">
+                    <svg
+                      class="h-4.5 w-4.5"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                      <circle cx="9" cy="7" r="4" />
+                      <circle cx="19" cy="11" r="2" />
+                      <path d="M19 8v1" />
+                      <path d="M19 13v1" />
+                      <path d="m21.6 9.5-.87.5" />
+                      <path d="m17.27 12-.87.5" />
+                      <path d="m21.6 12.5-.87-.5" />
+                      <path d="m17.27 10-.87-.5" />
+                    </svg>
+                  </span>
+                  <span class="truncate text-sm font-semibold text-ink-primary dark:text-white">
+                    Kelola Akun &amp; Ganti Email
+                  </span>
+                </span>
+                <AppIcon name="chevron-right" class="h-4 w-4 shrink-0 text-ink-secondary" />
+              </button>
+            </div>
 
-          <div v-if="showCloudDetails" class="mt-2 space-y-0.5">
-            <p class="text-xs text-ink-secondary" data-testid="cloud-access-status">
-              Akses cloud: <span class="font-medium text-ink-primary">{{ cloudAccessLabel }}</span>
+            <!-- Subtle Destructive Disconnect Link -->
+            <div v-if="cloudStore.isAuthenticated" class="flex justify-end pt-1">
+              <button
+                type="button"
+                data-testid="cloud-disconnect"
+                class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 hover:text-rose-700 cursor-pointer dark:text-rose-400 dark:hover:bg-rose-950/40"
+                @click="showDisconnectConfirm = true"
+              >
+                <svg
+                  class="h-3.5 w-3.5 shrink-0"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="m18.84 12.25 1.72-1.71h-.02a5.004 5.004 0 0 0-.12-7.07 5.006 5.006 0 0 0-6.95 0l-1.72 1.71" />
+                  <path d="m5.17 11.75-1.71 1.71a5.004 5.004 0 0 0 .12 7.07 5.006 5.006 0 0 0 6.95 0l1.71-1.71" />
+                  <line x1="2" y1="2" x2="22" y2="22" />
+                </svg>
+                <span>Putuskan Akun Cloud</span>
+              </button>
+            </div>
+          </template>
+
+          <template v-else>
+            <p class="text-xs leading-relaxed text-ink-secondary">
+              Hubungkan POS ini dengan akun Cloud dan Dashboard. POS tetap dapat digunakan tanpa
+              Cloud.
             </p>
-            <p class="text-xs text-ink-secondary" data-testid="last-sync-status">
-              Status diperiksa:
-              <span class="font-medium text-ink-primary">{{ lastSyncLabel }}</span>
-            </p>
-          </div>
-          <SettingsMenuItem
-            icon="sync"
-            title="Sinkronisasi"
-            :subtitle="
-              isSyncUnlocked
-                ? 'Sinkronkan data ke cloud'
-                : !cloudStore.isAuthenticated
-                  ? 'Memerlukan Login & Premium'
-                  : 'Memerlukan Premium'
-            "
-            testid="settings-menu-sync"
-            :locked="isSyncLocked"
-            @select="handleSyncSelect"
-          />
+
+            <div class="flex flex-wrap items-center gap-2">
+              <BaseButton
+                size="sm"
+                data-testid="cloud-login-entry"
+                @click="goToCloud"
+              >
+                {{ cloudStore.isAuthenticated ? 'Pilih Bisnis / Kelola Akun' : 'Masuk' }}
+              </BaseButton>
+              <button
+                v-if="cloudStore.isAuthenticated"
+                type="button"
+                data-testid="cloud-disconnect"
+                class="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 cursor-pointer dark:border-rose-900/60 dark:text-rose-400"
+                @click="showDisconnectConfirm = true"
+              >
+                Putuskan Akun Cloud
+              </button>
+            </div>
+
+            <div class="border-t border-zinc-200/80 pt-2 dark:border-slate-800">
+              <SettingsMenuItem
+                icon="sync"
+                title="Sinkronisasi"
+                :subtitle="
+                  isSyncUnlocked
+                    ? 'Sinkronkan data ke cloud'
+                    : !cloudStore.isAuthenticated
+                      ? 'Memerlukan Login & Premium'
+                      : 'Memerlukan Premium'
+                "
+                testid="settings-menu-sync"
+                :locked="isSyncLocked"
+                @select="handleSyncSelect"
+              />
+            </div>
+          </template>
         </div>
       </SettingsSection>
       <SettingsSection
