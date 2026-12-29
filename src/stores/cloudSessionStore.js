@@ -3575,6 +3575,19 @@ export const useCloudSessionStore = defineStore('cloudSession', () => {
             businesses: businesses.value,
           }
         }
+
+        // If an active Cloud outlet is already selected and workspace switch does
+        // not require confirmation (status === 'pending_outlet'), activate the
+        // operational context immediately so `isOperationalCloudAccess` becomes true.
+        if (
+          selectedOutlet.value &&
+          cloudAccess.value === true &&
+          operationalContext.value?.status === 'pending_outlet' &&
+          _adapter
+        ) {
+          await activateOperationalContext().catch(() => null)
+          if (!isCurrentSessionOperation(operation)) return staleSessionResult()
+        }
       }
 
       capabilityState.value = 'verified'
