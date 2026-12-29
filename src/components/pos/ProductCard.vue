@@ -22,9 +22,9 @@ function isOutOfStock(product) {
   return (product.kind ?? 'product') !== 'service' && Number(product.stock ?? 0) <= 0
 }
 
-function handleAdd() {
+function handleAdd(event) {
   if (isOutOfStock(props.product)) return
-  emit('add', props.product)
+  emit('add', props.product, event)
 }
 
 const imageLoadError = ref(false)
@@ -155,7 +155,7 @@ const effectivePrice = computed(() => {
             :disabled="isOutOfStock(product)"
             :aria-label="inCart ? 'Tambah lagi ke keranjang' : 'Masukkan ke keranjang'"
             :title="inCart ? 'Tambah lagi ke keranjang' : 'Masukkan ke keranjang'"
-            @click.stop="handleAdd"
+            @click.stop="handleAdd($event)"
           >
             <!-- Shopping Cart Plus (already in cart) -->
             <svg

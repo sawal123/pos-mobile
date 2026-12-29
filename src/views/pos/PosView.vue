@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -26,6 +26,7 @@ import { useSyncPullStore } from '@/stores/syncPullStore'
 import { useSyncPushStore } from '@/stores/syncPushStore'
 import { useTransactionStore } from '@/stores/transactionStore'
 import { useVariantStore } from '@/stores/variantStore'
+import { triggerFlyToCart } from '@/utils/flyToCart'
 
 const productStore = useProductStore()
 const cartStore = useCartStore()
@@ -271,14 +272,27 @@ const activeVariantGroupsForProduct = computed(() => {
   return variantStore.getProductVariantGroups(selectedVariantProduct.value)
 })
 
-function handleProductAdd(product) {
+let lastVariantSourceEl = null
+
+function resolveFlySource(event) {
+  const target = event?.currentTarget || event?.target || null
+  if (!target || typeof target.closest !== 'function') return target
+  return target.closest('[data-testid="pos-product-card"]')?.querySelector('button') || target
+}
+
+function handleProductAdd(product, event = null) {
+  const sourceEl = resolveFlySource(event)
   const groups = variantStore.getProductVariantGroups(product)
   if (groups.length > 0) {
+    lastVariantSourceEl = sourceEl
     selectedVariantProduct.value = product
     showVariantSheet.value = true
     return 'variant'
   }
   cartStore.addItem(product)
+  if (sourceEl) {
+    void nextTick(() => triggerFlyToCart({ sourceEl, product }))
+  }
   return 'added'
 }
 
@@ -287,7 +301,12 @@ function handleVariantConfirm({ product, selectedOptions }) {
     closeVariantSheet()
     return
   }
+  const sourceEl = lastVariantSourceEl
+  lastVariantSourceEl = null
   cartStore.addItem(product, selectedOptions)
+  if (sourceEl) {
+    void nextTick(() => triggerFlyToCart({ sourceEl, product }))
+  }
   if (scanVariantContext !== null) scanFeedback.value = `${product.name} ditambahkan ke keranjang.`
   scanVariantContext = null
   showVariantSheet.value = false
@@ -707,7 +726,10 @@ async function handleCheckout(options = {}) {
               <h2 class="text-base font-bold text-ink-primary">Keranjang</h2>
               <p class="text-xs text-ink-secondary">Daftar item pesanan</p>
             </div>
-            <span class="rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+            <span
+              data-testid="desktop-cart-count-badge"
+              class="rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
+            >
               {{ items.length }} item
             </span>
           </div>
