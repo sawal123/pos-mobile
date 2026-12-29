@@ -2337,44 +2337,64 @@ onMounted(async () => {
         <div
           v-if="offlineBackupFootprint"
           id="offline-recovery-banner"
-          class="rounded-2xl border p-4 transition-colors"
+          class="rounded-2xl border px-4 py-3.5 transition-colors"
           :class="
             restoreSuccessMessage
               ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200'
-              : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200'
+              : 'border-amber-200/90 bg-amber-50/90 text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200'
           "
         >
-          <div class="flex items-start gap-3">
-            <AppIcon
-              :name="restoreSuccessMessage ? 'check' : 'alert-circle'"
-              class="mt-0.5 size-5 shrink-0"
-              :class="restoreSuccessMessage ? 'text-emerald-600' : 'text-amber-600'"
-            />
-            <div class="min-w-0 flex-1">
-              <p class="text-sm font-semibold">
-                {{ restoreSuccessMessage ? 'Data Offline Selesai Diselaraskan' : 'Ditemukan Data Offline Tersimpan' }}
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div class="min-w-0 flex-1 space-y-0.5">
+              <p class="flex items-center gap-2 text-sm font-bold">
+                <svg
+                  v-if="!restoreSuccessMessage"
+                  class="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" />
+                  <path d="M12 12v9" />
+                  <path d="m16 16-4-4-4 4" />
+                </svg>
+                <AppIcon v-else name="check" class="size-4 shrink-0 text-emerald-600" />
+                <span>
+                  <template v-if="restoreSuccessMessage">Data Offline Selesai Diselaraskan</template>
+                  <template v-else-if="offlineBackupFootprint.products > 0 && offlineBackupFootprint.transactions > 0">
+                    {{ offlineBackupFootprint.products }} produk &amp; {{ offlineBackupFootprint.transactions }} transaksi offline ditemukan
+                  </template>
+                  <template v-else-if="offlineBackupFootprint.products > 0">
+                    {{ offlineBackupFootprint.products }} produk offline ditemukan
+                  </template>
+                  <template v-else>
+                    {{ offlineBackupFootprint.transactions }} transaksi offline ditemukan
+                  </template>
+                </span>
               </p>
               <p
                 v-if="!restoreSuccessMessage"
-                class="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-300"
+                class="text-xs leading-relaxed text-amber-900/80 dark:text-amber-300/90"
               >
-                Perangkat ini memiliki {{ offlineBackupFootprint.products }} produk dan {{ offlineBackupFootprint.transactions }} transaksi dari mode offline sebelum login.
+                Pulihkan data perangkat sebelum login ke akun Cloud ini.
               </p>
-              <div v-if="restoreSuccessMessage" class="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+              <p v-else class="text-xs font-medium text-emerald-700 dark:text-emerald-300">
                 {{ restoreSuccessMessage }}
-              </div>
-              <div v-else class="mt-3 flex flex-wrap gap-2">
-                <BaseButton
-                  size="sm"
-                  variant="primary"
-                  :loading="isRestoringOffline"
-                  @click="handleRestoreOfflineDataToCloud"
-                >
-                  <AppIcon name="download" class="mr-1.5 size-4" />
-                  Pulihkan Data Offline ke Akun Cloud Ini
-                </BaseButton>
-              </div>
+              </p>
             </div>
+            <button
+              v-if="!restoreSuccessMessage"
+              type="button"
+              :disabled="isRestoringOffline"
+              class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-zinc-200/90 bg-white px-3.5 text-xs font-semibold text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-[0.98] disabled:opacity-50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              @click="handleRestoreOfflineDataToCloud"
+            >
+              <AppIcon name="download" class="size-3.5 text-primary dark:text-indigo-400" />
+              <span>{{ isRestoringOffline ? 'Memulihkan...' : 'Pulihkan Data' }}</span>
+            </button>
           </div>
         </div>
 
@@ -2456,74 +2476,87 @@ onMounted(async () => {
         <!-- PREM-M03: link status summary -->
         <div
           id="cloud-link-summary"
-          class="rounded-2xl border border-zinc-200/80 bg-white px-4 py-4 dark:border-slate-800 dark:bg-[#1B2133]"
+          class="space-y-4"
         >
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-sm font-semibold text-ink-primary">Bisnis aktif</span>
+          <!-- Business Header Row -->
+          <div class="flex items-start gap-3.5">
             <span
-              class="inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide"
-              :class="
-                cloudStore.cloudAccess
-                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-              "
+              class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary dark:bg-indigo-500/15 dark:text-indigo-400"
             >
-              {{ cloudStore.cloudAccess ? 'Terhubung' : 'Mode Lokal' }}
+              <AppIcon name="store" class="h-5 w-5" />
             </span>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3
+                  class="text-lg font-bold tracking-tight text-ink-primary dark:text-white truncate"
+                  data-testid="cloud-link-business"
+                >
+                  {{ cloudStore.selectedBusiness?.name ?? '-' }}
+                </h3>
+                <span
+                  class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                  :class="
+                    cloudStore.cloudAccess
+                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                  "
+                >
+                  {{ cloudStore.cloudAccess ? 'Terhubung' : 'Mode Lokal' }}
+                </span>
+              </div>
+              <p class="mt-0.5 text-xs text-ink-secondary truncate">
+                <span data-testid="cloud-link-email">{{ cloudAccountEmail }}</span>
+                <span class="mx-1">·</span>
+                <span>Paket <span data-testid="cloud-link-subscription">{{ cloudSubscriptionLabel }}</span></span>
+              </p>
+            </div>
           </div>
-          <dl class="mt-4 space-y-3 text-sm text-ink-secondary">
-            <div class="flex items-center justify-between">
-              <dt>Akun</dt>
-              <dd
-                class="min-w-0 break-all pl-4 text-right font-medium text-ink-primary"
-                data-testid="cloud-link-email"
-              >
-                {{ cloudAccountEmail }}
-              </dd>
-            </div>
-            <div class="flex items-center justify-between">
-              <dt>Bisnis</dt>
-              <dd
-                class="min-w-0 break-words pl-4 text-right font-medium text-ink-primary"
-                data-testid="cloud-link-business"
-              >
-                {{ cloudStore.selectedBusiness?.name ?? '-' }}
-              </dd>
-            </div>
-            <div class="flex items-center justify-between">
-              <dt>Outlet</dt>
-              <dd
-                class="min-w-0 break-words pl-4 text-right font-medium text-ink-primary"
+
+          <!-- Active Outlet Highlight Box -->
+          <div
+            class="flex flex-col gap-3 rounded-2xl bg-surface px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between dark:bg-slate-800/50"
+          >
+            <div class="min-w-0 space-y-1">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-ink-secondary">
+                Outlet Aktif
+              </p>
+              <div
+                class="flex flex-wrap items-center gap-2 text-sm font-bold text-ink-primary dark:text-white"
                 data-testid="cloud-link-outlet"
               >
                 <span>{{ cloudStore.selectedOutlet?.name ?? '-' }}</span>
                 <span
                   v-if="cloudStore.selectedOutlet?.code"
-                  class="ml-1.5 rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-secondary"
+                  class="font-mono text-xs font-medium text-ink-secondary"
                 >
                   {{ cloudStore.selectedOutlet.code }}
                 </span>
                 <span
                   v-if="cloudStore.selectedOutlet?.is_primary"
-                  class="ml-1 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold uppercase text-primary"
+                  class="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary dark:bg-indigo-500/20 dark:text-indigo-300"
                 >
                   Utama
                 </span>
-              </dd>
+              </div>
             </div>
-            <div class="flex items-center justify-between">
-              <dt>Paket</dt>
-              <dd class="font-medium text-ink-primary" data-testid="cloud-link-subscription">
-                {{ cloudSubscriptionLabel }}
-              </dd>
-            </div>
-          </dl>
+
+            <button
+              v-if="!isCashierRole && (isOwnerRole || allBusinessOutlets.length > 1)"
+              id="cloud-switch-outlet-btn"
+              type="button"
+              :disabled="isAnySyncOperationBusy || cloudStore.loading"
+              class="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border border-zinc-200/90 bg-white px-3.5 text-xs font-semibold text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-[0.98] disabled:opacity-50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              @click="openSwitchOutlet"
+            >
+              Ganti Cabang
+            </button>
+          </div>
 
           <!-- Cashier Unpaired Warning Card -->
           <div
             v-if="isCashierRole && !cloudStore.registeredDeviceId"
             id="cloud-cashier-unpaired-card"
-            class="mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 shadow-2xs space-y-2"
+            class="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 shadow-2xs space-y-2"
             data-testid="cloud-cashier-unpaired-card"
           >
             <div class="flex items-center gap-2">
@@ -2533,45 +2566,7 @@ onMounted(async () => {
             <p class="text-amber-700 leading-relaxed text-[11px]">
               Perangkat ini belum dipasangkan dengan Dashboard Toko. Minta kode pairing 4 digit dari pemilik toko untuk menghubungkan perangkat kasir ini.
             </p>
-          </div>
-
-          <!-- Clear Primary Next-Step Actions -->
-          <div class="mt-4 flex flex-col sm:flex-row gap-2">
             <BaseButton
-              id="cloud-done-go-pos-btn"
-              data-testid="cloud-done-go-pos"
-              size="sm"
-              variant="primary"
-              class="flex-1"
-              @click="router.push({ name: 'pos' })"
-            >
-              {{ cloudStore.cloudAccess ? 'Mulai Kasir (POS) →' : 'Lanjut ke Kasir (Mode Lokal) →' }}
-            </BaseButton>
-            <BaseButton
-              v-if="!cloudStore.cloudAccess"
-              id="cloud-activate-subscription-btn"
-              data-testid="cloud-activate-subscription"
-              size="sm"
-              variant="secondary"
-              @click="goToSubscription"
-            >
-              Aktifkan Cloud Sync
-            </BaseButton>
-          </div>
-
-          <div class="mt-3 flex flex-wrap gap-2 border-t border-zinc-100 pt-3 dark:border-slate-800">
-            <BaseButton
-              v-if="!isCashierRole && (isOwnerRole || allBusinessOutlets.length > 1)"
-              id="cloud-switch-outlet-btn"
-              size="sm"
-              variant="secondary"
-              :disabled="isAnySyncOperationBusy || cloudStore.loading"
-              @click="openSwitchOutlet"
-            >
-              Pilih Cabang
-            </BaseButton>
-            <BaseButton
-              v-if="isCashierRole && !cloudStore.registeredDeviceId"
               id="cloud-cashier-pair-btn"
               data-testid="cloud-cashier-pair-btn"
               size="sm"
@@ -2581,15 +2576,30 @@ onMounted(async () => {
             >
               Pasangkan Perangkat (4 Digit)
             </BaseButton>
-            <BaseButton
-              v-if="cloudStore.cloudAccess"
-              id="cloud-manage-subscription"
-              size="sm"
-              variant="secondary"
+          </div>
+
+          <!-- Primary CTA: Mulai Kasir (POS) -->
+          <div class="flex flex-col sm:flex-row gap-2">
+            <button
+              id="cloud-done-go-pos-btn"
+              data-testid="cloud-done-go-pos"
+              type="button"
+              class="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-primary-light active:scale-[0.99] cursor-pointer"
+              @click="router.push({ name: 'pos' })"
+            >
+              <AppIcon name="pos" class="h-4 w-4 shrink-0" />
+              <span>{{ cloudStore.cloudAccess ? 'Mulai Kasir (POS) →' : 'Lanjut ke Kasir (Mode Lokal) →' }}</span>
+            </button>
+            <button
+              v-if="!cloudStore.cloudAccess"
+              id="cloud-activate-subscription-btn"
+              data-testid="cloud-activate-subscription"
+              type="button"
+              class="inline-flex h-11 items-center justify-center rounded-xl border border-zinc-200/90 bg-white px-4 text-sm font-semibold text-ink-primary transition hover:bg-zinc-50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               @click="goToSubscription"
             >
-              Langganan
-            </BaseButton>
+              Aktifkan Cloud Sync
+            </button>
           </div>
         </div>
 
@@ -2641,26 +2651,31 @@ onMounted(async () => {
           class="space-y-3 rounded-2xl border border-zinc-200/80 bg-white p-4"
         >
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div class="min-w-0">
-              <p class="text-sm font-semibold text-ink-primary">Katalog Cloud</p>
-              <p class="text-xs text-ink-secondary">Produk dan kategori dari bisnis Anda.</p>
+            <div class="flex items-start gap-3 min-w-0">
+              <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-primary dark:text-indigo-400">
+                <AppIcon name="products" class="h-4.5 w-4.5" />
+              </span>
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-ink-primary dark:text-white">Katalog Cloud</p>
+                <p class="text-xs text-ink-secondary">Produk dan kategori bisnis Anda</p>
+              </div>
             </div>
             <BaseButton
               id="pull-now-btn"
               v-show="!canInitializeCloudData"
               variant="secondary"
-              size="md"
+              size="sm"
               :disabled="
                 isAnySyncOperationBusy || isContextGuardMutationBlocked || isFreshWorkspace
               "
               :loading="syncPullStore.loading"
               aria-label="Tarik Data Cloud"
               title="Tarik Data Cloud"
-              class="w-full shrink-0 sm:w-auto"
+              class="w-full shrink-0 !rounded-xl sm:w-auto"
               @click="handlePullNow"
             >
-              <AppIcon name="download" class="h-4 w-4" />
-              <span class="ml-1.5">Muat ulang</span>
+              <AppIcon name="refresh" class="h-3.5 w-3.5" />
+              <span class="ml-1.5">Muat Ulang</span>
             </BaseButton>
           </div>
 
@@ -2738,9 +2753,12 @@ onMounted(async () => {
           "
         >
           <summary
-            class="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-ink-primary [&::-webkit-details-marker]:hidden"
+            class="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-ink-primary [&::-webkit-details-marker]:hidden dark:text-white"
           >
-            <span>Sinkronisasi &amp; riwayat</span>
+            <span class="flex items-center gap-3">
+              <AppIcon name="sync" class="size-4 text-ink-secondary" />
+              <span>Sinkronisasi &amp; Riwayat</span>
+            </span>
             <AppIcon
               name="chevron-right"
               class="size-4 text-ink-secondary transition-transform group-open:rotate-90"
@@ -3424,6 +3442,20 @@ onMounted(async () => {
           </div>
         </details>
 
+        <!-- Langganan Cloud Row -->
+        <button
+          id="cloud-manage-subscription"
+          type="button"
+          class="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-zinc-200/80 px-4 py-3 text-left text-sm font-semibold text-ink-primary transition hover:bg-surface/60 cursor-pointer dark:border-slate-800 dark:text-white"
+          @click="goToSubscription"
+        >
+          <span class="flex items-center gap-3">
+            <AppIcon name="crown" class="size-4 text-ink-secondary" />
+            <span>Langganan Cloud</span>
+          </span>
+          <AppIcon name="chevron-right" class="size-4 text-ink-secondary" />
+        </button>
+
         <!-- Cloud access warning -->
         <p
           v-if="!cloudStore.cloudAccess"
@@ -3442,18 +3474,29 @@ onMounted(async () => {
           {{ cloudStore.error }}
         </p>
 
-        <div class="pt-1 border-t border-zinc-100 dark:border-slate-800">
-          <BaseButton
+        <div class="flex justify-end pt-2 border-t border-zinc-100 dark:border-slate-800">
+          <button
             id="cloud-logout-btn"
-            variant="ghost"
-            size="sm"
-            class="w-full border border-rose-200/80 text-rose-600 hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-400 dark:hover:bg-rose-950/30"
-            :disabled="isAnySyncOperationBusy"
-            :loading="cloudStore.loading"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50 cursor-pointer dark:text-rose-400 dark:hover:bg-rose-950/40"
+            :disabled="isAnySyncOperationBusy || cloudStore.loading"
             @click="requestDisconnect"
           >
-            Keluar / Putuskan Akun
-          </BaseButton>
+            <svg
+              class="h-3.5 w-3.5 shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            <span>Keluar / Putuskan Akun</span>
+          </button>
         </div>
       </BaseCard>
 
