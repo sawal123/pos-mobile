@@ -60,6 +60,7 @@ const isAligningWorkspace = ref(false)
 const syncFeedback = ref(null) // { type: 'success' | 'error', message: string }
 const autoSyncDraft = ref(syncAutoSyncStore.enabled)
 const showAdvancedSyncOptions = ref(false)
+const showReadinessList = ref(true)
 
 onMounted(async () => {
   await syncStatusStore.refresh()
@@ -808,187 +809,237 @@ function handleBack() {
 
 <template>
   <div class="mx-auto max-w-3xl space-y-4 pb-28 sm:pb-16" data-testid="sync-page">
-    <!-- Header -->
-    <header class="flex items-center gap-3">
-      <button
-        type="button"
-        data-testid="sync-back-btn"
-        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white text-ink-primary transition active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-        aria-label="Kembali"
-        @click="handleBack"
-      >
-        <AppIcon name="chevron-left" />
-      </button>
-      <div class="min-w-0">
-        <p class="text-xs font-semibold uppercase tracking-wider text-primary">Sinkronisasi</p>
-        <h2 class="truncate text-xl font-bold text-ink-primary sm:text-2xl">
-          Pusat Sinkronisasi Data
-        </h2>
+    <!-- Header + Inline Online Status Pill -->
+    <header
+      class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+      data-testid="sync-status-card"
+    >
+      <div class="flex items-start gap-3 min-w-0">
+        <button
+          type="button"
+          data-testid="sync-back-btn"
+          class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-zinc-200/90 bg-white text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+          aria-label="Kembali"
+          @click="handleBack"
+        >
+          <AppIcon name="chevron-left" class="h-4 w-4" />
+        </button>
+        <div class="min-w-0">
+          <h2 class="truncate text-2xl font-bold tracking-tight text-ink-primary dark:text-white">
+            Koneksi &amp; Sinkronisasi
+          </h2>
+          <p class="mt-0.5 text-sm text-ink-secondary">
+            Status server Cloud, akun tertaut, dan kesiapan perangkat.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end pl-12 sm:pl-0 shrink-0">
+        <span
+          class="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold"
+          :class="
+            isOnline
+              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/50'
+              : 'bg-zinc-100 text-zinc-600 border border-zinc-200/80 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+          "
+          data-testid="connection-status-badge"
+        >
+          <span
+            class="h-2 w-2 rounded-full"
+            :class="isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-400'"
+          />
+          <span data-testid="connection-status-title">
+            {{ isOnline ? (isCloudLinked ? 'Online · Terhubung' : 'Online · Belum Login') : 'Offline · Mode Lokal' }}
+          </span>
+        </span>
       </div>
     </header>
 
-    <!-- Real-time Connectivity Status Card -->
-    <BaseCard class="space-y-3" data-testid="sync-status-card">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-3">
+    <!-- Cloud Account & Workspace Card -->
+    <BaseCard
+      class="space-y-4 !rounded-2xl !border-zinc-200/90 !p-5 sm:!p-6 dark:!border-slate-800"
+      data-testid="sync-cloud-account-card"
+    >
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-start gap-3.5 min-w-0">
           <span
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
-            :class="isOnline ? 'bg-emerald-100 text-emerald-600' : 'bg-zinc-100 text-zinc-500'"
+            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary dark:bg-indigo-500/15 dark:text-indigo-400"
           >
-            <AppIcon name="sync" class="h-6 w-6" :class="isSyncing ? 'animate-spin' : ''" />
+            <svg
+              v-if="isCloudLinked"
+              class="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+              <path d="m9 14 2 2 4-4" />
+            </svg>
+            <AppIcon v-else name="cloud" class="h-5 w-5" />
           </span>
-          <div>
-            <div class="flex items-center gap-2">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h4 class="text-base font-bold text-ink-primary dark:text-white">
+                Akun Cloud &amp; Outlet
+              </h4>
               <span
-                class="inline-block h-2.5 w-2.5 rounded-full"
-                :class="isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-400'"
-              />
-              <h3
-                class="text-base font-bold text-ink-primary"
-                data-testid="connection-status-title"
+                class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                :class="
+                  isCloudLinked
+                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    : 'bg-zinc-100 text-zinc-600 dark:bg-slate-800 dark:text-slate-300'
+                "
+                data-testid="cloud-link-badge"
               >
-                {{ isOnline ? 'Online (Terhubung)' : 'Offline (Mode Lokal)' }}
-              </h3>
+                {{ isCloudLinked ? 'Tertaut' : 'Belum Tertaut' }}
+              </span>
             </div>
-            <p class="text-xs text-ink-secondary mt-0.5">
-              {{
-                isOnline
-                  ? isCloudLinked
-                    ? 'Terhubung dengan database server Cloud'
-                    : 'Terhubung ke internet. Belum masuk akun Cloud.'
-                  : 'Internet tidak aktif. Transaksi tersimpan aman di database lokal HP.'
-              }}
+            <p class="mt-0.5 text-xs text-ink-secondary">
+              Integrasi dashboard &amp; multi-perangkat
             </p>
           </div>
         </div>
 
-        <span
-          class="rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider"
-          :class="isOnline ? 'bg-emerald-100 text-emerald-700' : 'bg-zinc-100 text-zinc-600'"
-          data-testid="connection-status-badge"
+        <button
+          type="button"
+          data-testid="btn-sync-open-settings"
+          class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-zinc-200/90 bg-white px-3.5 text-xs font-semibold text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-[0.98] cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+          @click="handleOpenSettingsCloud"
         >
-          {{ isOnline ? 'Online' : 'Offline' }}
-        </span>
+          <AppIcon name="settings" class="h-3.5 w-3.5 text-ink-secondary" />
+          <span>Buka Pengaturan</span>
+        </button>
       </div>
-    </BaseCard>
 
-    <!-- Cloud Account & Workspace Card -->
-    <BaseCard class="space-y-4" data-testid="sync-cloud-account-card">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <span
-            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
+      <!-- If Authenticated: Clean 2x2 Grid -->
+      <div
+        v-if="cloudStore.isAuthenticated"
+        class="grid grid-cols-1 gap-4 border-t border-zinc-200/80 pt-4 sm:grid-cols-2 dark:border-slate-800"
+      >
+        <div class="min-w-0">
+          <p class="text-xs font-medium text-ink-secondary">Email Akun</p>
+          <p
+            class="mt-1 truncate text-sm font-bold text-ink-primary dark:text-white"
+            data-testid="cloud-user-email"
           >
-            <AppIcon name="cloud" class="h-5 w-5" />
-          </span>
-          <div>
-            <h4 class="text-sm font-bold text-ink-primary">Akun Cloud & Outlet</h4>
-            <p class="text-xs text-ink-secondary">Integrasi dashboard & multi-device</p>
-          </div>
-        </div>
-
-        <span
-          class="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase"
-          :class="isCloudLinked ? 'bg-emerald-100 text-emerald-700' : 'bg-zinc-100 text-zinc-600'"
-          data-testid="cloud-link-badge"
-        >
-          {{ isCloudLinked ? 'Tertaut' : 'Belum Tertaut' }}
-        </span>
-      </div>
-
-      <!-- If Authenticated -->
-      <div v-if="cloudStore.isAuthenticated" class="space-y-3 rounded-2xl bg-surface p-3.5 text-xs">
-        <div class="flex items-center justify-between">
-          <span class="text-ink-secondary">Email Akun</span>
-          <span class="font-semibold text-ink-primary" data-testid="cloud-user-email">
             {{ cloudStore.user?.email || '-' }}
-          </span>
+          </p>
         </div>
-        <div class="flex items-center justify-between border-t border-zinc-200/50 pt-2">
-          <span class="text-ink-secondary">Bisnis Cloud</span>
-          <span class="font-semibold text-ink-primary" data-testid="cloud-business-name">
+        <div class="min-w-0">
+          <p class="text-xs font-medium text-ink-secondary">Bisnis</p>
+          <p
+            class="mt-1 truncate text-sm font-bold text-ink-primary dark:text-white"
+            data-testid="cloud-business-name"
+          >
             {{ cloudStore.selectedBusiness?.name || '-' }}
-          </span>
+          </p>
         </div>
-        <div class="flex items-center justify-between border-t border-zinc-200/50 pt-2">
-          <span class="text-ink-secondary">Outlet Tertaut</span>
-          <span class="font-semibold text-ink-primary" data-testid="cloud-outlet-name">
+        <div class="min-w-0">
+          <p class="text-xs font-medium text-ink-secondary">Outlet Tertaut</p>
+          <p
+            class="mt-1 truncate text-sm font-bold text-ink-primary dark:text-white"
+            data-testid="cloud-outlet-name"
+          >
             {{ cloudStore.selectedOutlet?.name || '-' }}
-          </span>
+          </p>
         </div>
-        <div class="flex items-center justify-between border-t border-zinc-200/50 pt-2">
-          <span class="text-ink-secondary">Paket Langganan</span>
-          <span class="font-semibold text-primary" data-testid="cloud-subscription-tier">
+        <div class="min-w-0">
+          <p class="text-xs font-medium text-ink-secondary">Paket Langganan</p>
+          <p
+            class="mt-1 text-sm font-bold text-primary dark:text-indigo-400"
+            data-testid="cloud-subscription-tier"
+          >
             {{ subscriptionStore.isPremium ? 'Premium' : 'Free' }}
-          </span>
+          </p>
         </div>
       </div>
 
       <!-- If Not Authenticated -->
-      <div v-else class="rounded-2xl bg-surface p-4 text-xs text-ink-secondary space-y-1">
-        <p class="font-semibold text-ink-primary">Belum terhubung ke Akun Cloud</p>
+      <div
+        v-else
+        class="border-t border-zinc-200/80 pt-4 text-xs text-ink-secondary space-y-1 dark:border-slate-800"
+      >
+        <p class="font-semibold text-ink-primary dark:text-white">Belum terhubung ke Akun Cloud</p>
         <p>
           Silakan login ke Akun Cloud melalui menu Pengaturan untuk menyinkronkan data antar
           perangkat dan dashboard web.
         </p>
       </div>
-
-      <!-- Settings Redirect Note (Login & Logout strictly live in Settings) -->
-      <div
-        class="flex flex-wrap items-center justify-between gap-2.5 border-t border-zinc-200/60 pt-3 dark:border-slate-700/50"
-      >
-        <p class="text-xs text-ink-secondary">
-          Pengaturan <strong class="font-semibold text-ink-primary">Login</strong>, kelola akun, dan
-          <strong class="font-semibold text-ink-primary">Logout</strong> Cloud terletak di menu
-          <strong class="font-semibold text-ink-primary">Pengaturan</strong>.
-        </p>
-        <BaseButton
-          size="sm"
-          variant="secondary"
-          data-testid="btn-sync-open-settings"
-          @click="handleOpenSettingsCloud"
-        >
-          <AppIcon name="settings" class="h-4 w-4" />
-          <span>Buka Pengaturan</span>
-        </BaseButton>
-      </div>
     </BaseCard>
 
     <!-- Cloud Readiness Checklist -->
-    <BaseCard class="space-y-3" data-testid="sync-readiness-card">
+    <BaseCard
+      class="space-y-4 !rounded-2xl !border-zinc-200/90 !p-5 sm:!p-6 dark:!border-slate-800"
+      data-testid="sync-readiness-card"
+    >
       <div class="flex items-start justify-between gap-3">
-        <div>
-          <h4 class="text-base font-bold text-ink-primary">Kesiapan Sinkronisasi</h4>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h4 class="text-base font-bold text-ink-primary dark:text-white">
+              Kesiapan Sinkronisasi
+            </h4>
+            <span
+              class="shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+              :class="
+                isSyncReady
+                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+              "
+              data-testid="sync-readiness-badge"
+            >
+              {{
+                isSyncReady
+                  ? `${readinessRows.length}/${readinessRows.length} Siap`
+                  : `${missingRequirements.length} Belum Siap`
+              }}
+            </span>
+          </div>
           <p class="mt-0.5 text-xs text-ink-secondary">
-            Syarat agar tarik dan kirim data Cloud dapat berjalan
+            {{
+              isSyncReady
+                ? 'Semua syarat untuk kirim dan tarik data Cloud sudah terpenuhi.'
+                : 'Syarat agar tarik dan kirim data Cloud dapat berjalan'
+            }}
           </p>
         </div>
-        <span
-          class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider"
-          :class="isSyncReady ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'"
-          data-testid="sync-readiness-badge"
+
+        <button
+          type="button"
+          class="shrink-0 text-xs font-semibold text-primary hover:underline cursor-pointer dark:text-indigo-400"
+          @click="showReadinessList = !showReadinessList"
         >
-          {{ isSyncReady ? 'Siap' : `${missingRequirements.length} Belum Siap` }}
-        </span>
+          {{ showReadinessList ? 'Sembunyikan' : 'Lihat' }}
+        </button>
       </div>
 
-      <ul class="space-y-2" data-testid="sync-readiness-list">
+      <ul
+        v-show="showReadinessList"
+        class="grid grid-cols-1 gap-x-6 gap-y-2.5 border-t border-zinc-200/80 pt-4 sm:grid-cols-2 dark:border-slate-800"
+        data-testid="sync-readiness-list"
+      >
         <li
           v-for="row in readinessRows"
           :key="row.key"
           :data-testid="`sync-requirement-${row.key}`"
           :data-satisfied="row.ok ? 'true' : 'false'"
-          class="flex items-start gap-2.5 rounded-2xl bg-surface/70 px-3 py-2"
+          class="flex items-start gap-2.5"
         >
           <span
-            class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
-            :class="row.ok ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'"
+            class="mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold"
+            :class="
+              row.ok
+                ? 'border-emerald-500/70 text-emerald-600 dark:border-emerald-400/60 dark:text-emerald-400'
+                : 'border-rose-400 bg-rose-50 text-rose-600 dark:border-rose-700 dark:bg-rose-950/50 dark:text-rose-400'
+            "
             aria-hidden="true"
           >
             {{ row.ok ? '✓' : '!' }}
           </span>
           <div class="min-w-0">
-            <p class="text-xs font-semibold text-ink-primary">{{ row.label }}</p>
+            <p class="text-xs font-medium text-ink-primary dark:text-slate-200">{{ row.label }}</p>
             <p v-if="!row.ok" class="mt-0.5 text-[11px] leading-relaxed text-ink-secondary">
               {{ row.hint }}
             </p>
@@ -1003,7 +1054,10 @@ function handleBack() {
         </li>
       </ul>
 
-      <div v-if="!isSyncReady" class="flex flex-wrap items-center gap-2">
+      <div
+        v-if="!isSyncReady"
+        class="flex flex-wrap items-center gap-2 border-t border-zinc-200/80 pt-3 dark:border-slate-800"
+      >
         <BaseButton
           v-if="needsWorkspaceAlignment"
           size="sm"
@@ -1034,11 +1088,10 @@ function handleBack() {
       </div>
       <p
         v-else-if="!requiresDevicePairing"
-        class="text-[11px] leading-relaxed text-ink-secondary"
+        class="border-t border-zinc-200/80 pt-3 text-xs leading-relaxed text-ink-secondary dark:border-slate-800"
         data-testid="sync-owner-no-pairing-note"
       >
-        Akun owner tidak memerlukan kode pairing. Perangkat owner dikelola dari Dashboard dan
-        di-bind otomatis saat sinkronisasi.
+        Perangkat owner terhubung otomatis saat sinkronisasi tanpa perlu kode pairing.
       </p>
     </BaseCard>
 
