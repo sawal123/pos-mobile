@@ -33,7 +33,19 @@ const themeStore = useThemeStore()
 const showNotifications = ref(false)
 
 const isCloudMode = computed(() => {
-  return Boolean(cloudStore.isAuthenticated && businessStore.mode === 'cloud')
+  return Boolean(
+    cloudStore.isAuthenticated &&
+      cloudStore.cloudAccess === true &&
+      businessStore.mode === 'cloud',
+  )
+})
+
+const isCloudInactive = computed(() => {
+  return Boolean(
+    cloudStore.isAuthenticated &&
+      cloudStore.cloudAccess !== true &&
+      (businessStore.mode === 'cloud' || cloudStore.selectedBusiness),
+  )
 })
 
 const showHeaderLoginButton = computed(() => {
@@ -211,8 +223,16 @@ const pageTitle = computed(() => {
           <p class="max-w-[80px] sm:max-w-[130px] md:max-w-[160px] truncate font-bold text-ink-primary text-[11px] sm:text-xs dark:text-white">
             {{ businessStore.outlet }}
           </p>
-          <p class="text-[8px] sm:text-[9px] font-bold uppercase tracking-wider text-primary dark:text-sky-400">
-            {{ isCloudMode ? 'Cloud Mode' : 'Free Mode' }}
+          <p
+            class="text-[8px] sm:text-[9px] font-bold uppercase tracking-wider"
+            :class="
+              isCloudInactive
+                ? 'text-amber-600 dark:text-amber-400'
+                : 'text-primary dark:text-sky-400'
+            "
+            data-testid="header-mode-label"
+          >
+            {{ isCloudMode ? 'Cloud Mode' : (isCloudInactive ? 'Cloud Nonaktif' : 'Free Mode') }}
           </p>
         </div>
       </div>

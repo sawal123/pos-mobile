@@ -53,9 +53,14 @@ const needsCloudLogin = computed(() => {
   return !isCloudAuthenticated.value || syncNeedsLogin.value
 })
 
+const isCloudInactive = computed(() => {
+  return Boolean(isCloudAuthenticated.value && cloudStore.cloudAccess !== true)
+})
+
 const isCloudMode = computed(() => {
   return Boolean(
     isCloudAuthenticated.value &&
+      cloudStore.cloudAccess === true &&
       (businessStore.mode === 'cloud' || (cloudStore.isLinked && cloudStore.hasCloudAccess)),
   )
 })
@@ -194,6 +199,11 @@ function goToCloudLogin() {
   router.push('/cloud')
 }
 
+function goToSubscription() {
+  emit('close')
+  router.push({ name: cloudStore.isLinked ? 'my-subscription' : 'subscription' })
+}
+
 function goToSyncMenu() {
   emit('close')
   router.push('/sync')
@@ -284,6 +294,43 @@ function goToSyncMenu() {
           </BaseButton>
         </div>
 
+        <!-- Card 0b: Cloud Subscription Inactive / Expired -->
+        <div
+          v-else-if="isCloudInactive"
+          data-testid="notification-cloud-inactive-card"
+          class="rounded-2xl border border-rose-200 bg-rose-50/80 p-4 space-y-2.5 dark:border-rose-900/50 dark:bg-rose-950/30"
+        >
+          <div class="flex items-start gap-3">
+            <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-500/15 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400">
+              <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"
+                />
+              </svg>
+            </div>
+            <div class="min-w-0 flex-1">
+              <h4 class="text-xs font-bold text-rose-900 dark:text-rose-200">
+                Langganan Cloud Tidak Aktif / Kedaluwarsa
+              </h4>
+              <p class="text-[11px] text-rose-800/90 dark:text-rose-300/80 mt-0.5 leading-relaxed">
+                Akses Cloud Sync untuk bisnis ini sedang nonaktif. POS lokal tetap bisa digunakan, namun sinkronisasi Cloud dijeda hingga paket diperpanjang.
+              </p>
+            </div>
+          </div>
+
+          <BaseButton
+            size="sm"
+            variant="primary"
+            data-testid="notification-subscription-btn"
+            class="w-full text-xs shadow-xs"
+            @click="goToSubscription"
+          >
+            Cek / Perpanjang Langganan
+          </BaseButton>
+        </div>
+
         <!-- Card 1: Data Pending Sync -->
         <div
           v-if="pendingCount > 0"
@@ -300,12 +347,18 @@ function goToSyncMenu() {
                 {{ pendingCount }} Data Menunggu Sinkronisasi
               </h4>
               <p class="text-[11px] text-amber-800/90 dark:text-amber-300/80 mt-0.5 leading-relaxed">
-                Terdapat pesanan atau perubahan katalog yang belum tersinkron ke server web Cloud.
+                {{
+                  needsCloudLogin
+                    ? 'Masuk akun Cloud terlebih dahulu untuk mengirim data ke server.'
+                    : (isCloudInactive
+                        ? 'Data tersimpan aman di perangkat dan akan tersinkron setelah langganan Cloud aktif kembali.'
+                        : 'Terdapat pesanan atau perubahan katalog yang belum tersinkron ke server web Cloud.')
+                }}
               </p>
             </div>
           </div>
 
-          <div class="flex items-center gap-2 pt-1">
+          <div v-if="!needsCloudLogin && !isCloudInactive" class="flex items-center gap-2 pt-1">
             <BaseButton
               size="sm"
               variant="primary"
@@ -386,7 +439,7 @@ function goToSyncMenu() {
               :class="
                 isCloudMode
                   ? 'text-sky-600 dark:text-sky-400'
-                  : (businessStore.mode === 'cloud' && !isCloudAuthenticated
+                  : (isCloudInactive || (businessStore.mode === 'cloud' && !isCloudAuthenticated)
                       ? 'text-amber-600 dark:text-amber-400'
                       : 'text-sky-600 dark:text-sky-400')
               "
@@ -394,15 +447,22 @@ function goToSyncMenu() {
               {{
                 isCloudMode
                   ? 'Cloud Mode'
-                  : (businessStore.mode === 'cloud' && !isCloudAuthenticated
-                      ? 'Cloud (Belum Login)'
-                      : 'Free Mode')
+                  : (isCloudInactive
+                      ? 'Cloud Nonaktif'
+                      : (businessStore.mode === 'cloud' && !isCloudAuthenticated
+                          ? 'Cloud (Belum Login)'
+                          : 'Free Mode'))
               }}
             </span>
           </div>
           <div class="flex items-center justify-between text-ink-primary dark:text-slate-200">
             <span class="text-zinc-500 dark:text-slate-400">Auto-Sync Realtime:</span>
-            <span class="font-semibold text-emerald-600 dark:text-emerald-400">Aktif</span>
+            <span
+              class="font-semibold"
+              :class="isCloudMode ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'"
+            >
+              {{ isCloudMode ? 'Aktif' : 'Dijeda' }}
+            </span>
           </div>
         </div>
       </div>
