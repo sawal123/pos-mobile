@@ -45,6 +45,41 @@ const refreshError = ref('')
 const refreshing = ref(false)
 const offline = ref(typeof navigator !== 'undefined' ? navigator.onLine === false : false)
 const actionNotice = ref('')
+const showPeriodDetails = ref(false)
+
+function formatShortServerDate(value) {
+  if (!value) return ''
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime())) return formatServerDate(value)
+  return new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(parsed)
+}
+
+function formatCompactPeriodRange(startsAt, expiresAt) {
+  if (!startsAt && !expiresAt) return '-'
+  if (!startsAt) return `s/d ${formatShortServerDate(expiresAt)}`
+  if (!expiresAt) return `Mulai ${formatShortServerDate(startsAt)}`
+  const start = new Date(startsAt)
+  const end = new Date(expiresAt)
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return `${formatServerDate(startsAt)} – ${formatServerDate(expiresAt)}`
+  }
+  const sameYear = start.getFullYear() === end.getFullYear()
+  const startStr = new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  }).format(start)
+  const endStr = new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(end)
+  return `${startStr} – ${endStr}`
+}
 
 const activeBusinessId = computed(() => cloudStore.selectedBusiness?.id ?? null)
 const businessOutlets = computed(() => {
@@ -69,9 +104,22 @@ const hasRawActiveSubscription = computed(() => {
 
 const startsAtLabel = computed(() => formatServerDate(rawSubscription.value?.starts_at ?? null))
 const expiresAtLabel = computed(() => formatServerDate(rawSubscription.value?.expires_at ?? null))
+const expiresAtShortLabel = computed(() =>
+  formatShortServerDate(rawSubscription.value?.expires_at ?? null),
+)
+const periodRangeLabel = computed(() =>
+  formatCompactPeriodRange(
+    rawSubscription.value?.starts_at ?? null,
+    rawSubscription.value?.expires_at ?? null,
+  ),
+)
 const checkedAtLabel = computed(() => formatServerDateTime(cloudStore.contextCheckedAt))
 const remaining = computed(() => remainingTimeUntil(rawSubscription.value?.expires_at ?? null))
 const expiringSoon = computed(() => isExpiringSoon(rawSubscription.value?.expires_at ?? null))
+const packageQuotaLabel = computed(() => {
+  const count = Math.max(1, businessOutlets.value.length || 1)
+  return `${count} Cabang Cloud`
+})
 
 const businessName = computed(() => cloudStore.selectedBusiness?.name ?? '-')
 
@@ -295,25 +343,64 @@ defineExpose({
 
 <template>
   <div class="mx-auto max-w-3xl space-y-5" data-testid="my-subscription-view">
-    <div class="flex items-center gap-3">
-      <button
-        type="button"
-        data-testid="my-subscription-back"
-        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white text-ink-primary transition active:scale-95"
-        aria-label="Kembali"
-        @click="goBack"
-      >
-        <AppIcon name="chevron-left" />
-      </button>
-      <div class="min-w-0">
-        <p class="text-xs font-medium uppercase tracking-[0.18em] text-primary">Langganan</p>
-        <h2 class="truncate text-2xl font-semibold text-ink-primary">Langganan Saya</h2>
+    <!-- Top Header Row (Vercel-inspired clean hierarchy) -->
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex items-start gap-3 min-w-0">
+        <button
+          type="button"
+          data-testid="my-subscription-back"
+          class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-zinc-200/90 bg-white text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+          aria-label="Kembali"
+          @click="goBack"
+        >
+          <AppIcon name="chevron-left" class="h-4 w-4" />
+        </button>
+        <div class="min-w-0">
+          <h2 class="truncate text-2xl font-bold tracking-tight text-ink-primary dark:text-white">
+            Langganan &amp; Cabang
+          </h2>
+          <p class="mt-0.5 text-sm text-ink-secondary">
+            Kelola status paket cloud dan keaktifan outlet {{ businessName }}.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2.5 shrink-0 pl-12 sm:pl-0">
+        <span
+          class="text-xs text-ink-secondary"
+          data-testid="my-subscription-checked-at"
+        >
+          Diperiksa {{ checkedAtLabel || 'Belum diperiksa ulang' }}
+        </span>
+        <button
+          type="button"
+          data-testid="refresh-subscription-cta"
+          :disabled="refreshing"
+          title="Perbarui Status"
+          aria-label="Perbarui Status"
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-zinc-200/90 bg-white text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-95 disabled:opacity-50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          @click="refreshAll"
+        >
+          <svg
+            class="h-4 w-4"
+            :class="{ 'animate-spin': refreshing }"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
+        </button>
       </div>
     </div>
 
     <p
       v-if="offline || refreshError"
-      class="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-700"
+      class="rounded-2xl border border-amber-200/80 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
       data-testid="subscription-stale-notice"
     >
       Status belum diperiksa ulang.
@@ -343,38 +430,62 @@ defineExpose({
       >
     </BaseCard>
 
-    <BaseCard v-else class="space-y-4" data-testid="subscription-management-card">
-      <div class="flex items-start justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <span
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary"
-          >
-            <AppIcon name="crown" />
-          </span>
-          <div>
-            <p class="text-xs uppercase tracking-[0.16em] text-ink-secondary">
-              {{ statusTitle }}
-            </p>
+    <!-- Main Subscription Card -->
+    <BaseCard
+      v-else
+      class="space-y-5 !rounded-2xl !border-zinc-200/90 !p-5 sm:!p-6 dark:!border-slate-800"
+      data-testid="subscription-management-card"
+    >
+      <!-- Top Summary Header -->
+      <div class="flex items-start gap-3.5">
+        <span
+          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary dark:bg-indigo-500/15 dark:text-indigo-400"
+        >
+          <AppIcon name="crown" class="h-5 w-5" />
+        </span>
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-2.5">
             <h3
-              class="text-base font-semibold text-ink-primary"
+              class="text-lg font-bold tracking-tight text-ink-primary dark:text-white"
               data-testid="my-subscription-title"
             >
               {{ displayStatus === 'free' ? 'Free' : 'Premium Cloud' }}
             </h3>
+            <span
+              class="rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide"
+              :class="statusBadge.class"
+              data-testid="my-subscription-status"
+            >
+              {{ statusBadge.label }}
+            </span>
           </div>
+          <p class="mt-1 text-sm text-ink-secondary leading-relaxed">
+            <template v-if="displayStatus === 'expired' && expiresAtShortLabel">
+              Masa aktif berakhir pada
+              <strong class="font-semibold text-ink-primary dark:text-white">{{ expiresAtShortLabel }}</strong>.
+              Perpanjang untuk mengaktifkan kembali cabang.
+            </template>
+            <template v-else-if="displayStatus === 'expired'">
+              Masa aktif paket Cloud sudah berakhir. Perpanjang untuk mengaktifkan kembali cabang.
+            </template>
+            <template v-else-if="displayStatus === 'free'">
+              Fitur lokal tetap tersedia. Upgrade ke Premium Cloud untuk sinkronisasi real-time.
+            </template>
+            <template v-else-if="expiresAtShortLabel">
+              Aktif hingga
+              <strong class="font-semibold text-ink-primary dark:text-white">{{ expiresAtShortLabel }}</strong>
+              ({{ remaining.label }}).
+            </template>
+            <template v-else>
+              Paket Cloud aktif untuk sinkronisasi data dan multi-perangkat.
+            </template>
+          </p>
         </div>
-        <span
-          class="rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide"
-          :class="statusBadge.class"
-          data-testid="my-subscription-status"
-        >
-          {{ statusBadge.label }}
-        </span>
       </div>
 
       <p
         v-if="displayStatus === 'cached_active'"
-        class="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-700"
+        class="rounded-xl border border-amber-200/80 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
         data-testid="cached-active-note"
       >
         Data terakhir menunjukkan aktif, tetapi status belum diperiksa ulang.
@@ -382,58 +493,117 @@ defineExpose({
 
       <p
         v-if="expiringSoon && displayStatus !== 'expired'"
-        class="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-700"
+        class="rounded-xl border border-amber-200/80 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
         data-testid="expiring-soon-note"
       >
         Akan berakhir dalam {{ remaining.days }} hari
       </p>
 
-      <dl class="space-y-2 text-sm">
-        <div class="flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
+      <!-- Divider + 3-Column Metadata Summary -->
+      <div class="border-t border-zinc-200/80 pt-4 dark:border-slate-800">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div>
+            <p class="text-xs font-medium text-ink-secondary">Bisnis</p>
+            <p
+              class="mt-1 text-sm font-bold text-ink-primary dark:text-white truncate"
+              data-testid="my-subscription-business"
+            >
+              {{ businessName }}
+            </p>
+          </div>
+          <div>
+            <p class="text-xs font-medium text-ink-secondary">
+              {{ displayStatus === 'expired' ? 'Periode Terakhir' : 'Periode Aktif' }}
+            </p>
+            <p class="mt-1 text-sm font-bold text-ink-primary dark:text-white">
+              {{ displayStatus === 'free' ? 'Selamanya (Lokal)' : periodRangeLabel }}
+            </p>
+          </div>
+          <div>
+            <p class="text-xs font-medium text-ink-secondary">Kuota Paket</p>
+            <p class="mt-1 text-sm font-bold text-ink-primary dark:text-white">
+              {{ displayStatus === 'free' ? '1 Perangkat Lokal' : packageQuotaLabel }}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Primary & Secondary Actions -->
+      <div class="flex flex-wrap items-center gap-2.5 pt-1">
+        <button
+          type="button"
+          data-testid="renewal-cta"
+          :disabled="refreshing"
+          class="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-white shadow-xs transition hover:bg-primary-light active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+          @click="goToPlanSelection"
+        >
+          <svg
+            v-if="displayStatus !== 'free'"
+            class="h-4 w-4 shrink-0"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+            <path d="M16 16h5v5" />
+          </svg>
+          <span>{{ displayStatus === 'free' ? 'Upgrade' : 'Perpanjang Langganan' }}<span v-if="displayStatus === 'free'" class="sr-only"> ke Premium</span></span>
+        </button>
+
+        <button
+          type="button"
+          data-testid="toggle-period-details-cta"
+          class="inline-flex h-10 items-center justify-center rounded-xl border border-zinc-200/90 bg-white px-4 text-sm font-semibold text-ink-primary transition hover:bg-zinc-50 active:scale-[0.98] cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/70"
+          @click="showPeriodDetails = !showPeriodDetails"
+        >
+          {{ showPeriodDetails ? 'Tutup Detail' : 'Detail Periode' }}
+        </button>
+      </div>
+
+      <!-- Collapsible Period Details (kept in DOM via v-show for smooth toggle & testability) -->
+      <dl
+        v-show="showPeriodDetails"
+        data-testid="subscription-period-details"
+        class="grid grid-cols-1 gap-2 border-t border-zinc-100 pt-4 text-xs sm:grid-cols-2 dark:border-slate-800"
+      >
+        <div class="flex items-center justify-between rounded-xl bg-surface px-3.5 py-2.5">
           <dt class="text-ink-secondary">Paket</dt>
-          <dd class="font-medium text-ink-primary" data-testid="my-subscription-plan">
+          <dd class="font-semibold text-ink-primary" data-testid="my-subscription-plan">
             {{ displayStatus === 'free' ? 'Free' : 'Cloud' }}
           </dd>
         </div>
         <div
           v-if="startsAtLabel"
-          class="flex items-center justify-between rounded-2xl bg-surface px-4 py-3"
+          class="flex items-center justify-between rounded-xl bg-surface px-3.5 py-2.5"
         >
           <dt class="text-ink-secondary">Mulai</dt>
-          <dd class="font-medium text-ink-primary" data-testid="my-subscription-starts-at">
+          <dd class="font-semibold text-ink-primary" data-testid="my-subscription-starts-at">
             {{ startsAtLabel }}
           </dd>
         </div>
         <div
           v-if="expiresAtLabel"
-          class="flex items-center justify-between rounded-2xl bg-surface px-4 py-3"
+          class="flex items-center justify-between rounded-xl bg-surface px-3.5 py-2.5"
         >
           <dt class="text-ink-secondary">
             {{ displayStatus === 'expired' ? 'Berakhir' : 'Berlaku hingga' }}
           </dt>
-          <dd class="font-medium text-ink-primary" data-testid="my-subscription-expires-at">
+          <dd class="font-semibold text-ink-primary" data-testid="my-subscription-expires-at">
             {{ expiresAtLabel }}
           </dd>
         </div>
         <div
           v-if="displayStatus !== 'free'"
-          class="flex items-center justify-between rounded-2xl bg-surface px-4 py-3"
+          class="flex items-center justify-between rounded-xl bg-surface px-3.5 py-2.5"
         >
           <dt class="text-ink-secondary">Sisa masa aktif</dt>
-          <dd class="font-medium text-ink-primary" data-testid="my-subscription-remaining">
+          <dd class="font-semibold text-ink-primary" data-testid="my-subscription-remaining">
             {{ remaining.label }}
-          </dd>
-        </div>
-        <div class="flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
-          <dt class="text-ink-secondary">Bisnis</dt>
-          <dd class="font-medium text-ink-primary" data-testid="my-subscription-business">
-            {{ businessName }}
-          </dd>
-        </div>
-        <div class="flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
-          <dt class="text-ink-secondary">Status diperiksa</dt>
-          <dd class="font-medium text-ink-primary" data-testid="my-subscription-checked-at">
-            {{ checkedAtLabel || 'Belum diperiksa ulang' }}
           </dd>
         </div>
       </dl>
@@ -505,111 +675,107 @@ defineExpose({
 
       <p
         v-if="displayStatus === 'free'"
-        class="text-sm text-ink-secondary"
+        class="text-xs text-ink-secondary"
         data-testid="free-state-copy"
       >
         Fitur lokal tetap tersedia. Upgrade Premium memakai katalog harga terbaru dari server.
       </p>
-
-      <div class="flex flex-wrap gap-3">
-        <BaseButton data-testid="renewal-cta" :disabled="refreshing" @click="goToPlanSelection">
-          <span
-            >{{ displayStatus === 'free' ? 'Upgrade' : 'Perpanjang'
-            }}<span class="sr-only">{{
-              displayStatus === 'free' ? ' ke Premium' : ' Langganan'
-            }}</span></span
-          >
-        </BaseButton>
-        <BaseButton
-          variant="secondary"
-          data-testid="refresh-subscription-cta"
-          :disabled="refreshing"
-          :loading="refreshing"
-          @click="refreshAll"
-        >
-          <span>Perbarui<span class="sr-only"> Status</span></span>
-        </BaseButton>
-      </div>
     </BaseCard>
 
-    <!-- Branch / Outlet Subscription Status (Multi-Outlet) -->
+    <!-- Branch / Outlet Subscription Status (Cabang Terhubung) -->
     <BaseCard
       v-if="businessOutlets.length > 0"
-      class="space-y-3"
+      class="space-y-4 !rounded-2xl !border-zinc-200/90 !p-5 sm:!p-6 dark:!border-slate-800"
       data-testid="my-subscription-outlets"
     >
-      <div class="flex items-center justify-between">
-        <div>
-          <p class="text-base font-semibold text-ink-primary">Status Langganan Cabang</p>
-          <p class="text-xs text-ink-secondary">1 paket langganan Cloud berlaku untuk 1 cabang.</p>
-        </div>
+      <div>
+        <h3 class="text-lg font-bold tracking-tight text-ink-primary dark:text-white">
+          Cabang Terhubung
+        </h3>
+        <p class="mt-0.5 text-sm text-ink-secondary">
+          1 paket {{ displayStatus === 'free' ? 'Cloud' : 'Premium Cloud' }} berlaku untuk 1 cabang.
+        </p>
       </div>
 
-      <div class="space-y-2.5">
+      <div class="divide-y divide-zinc-200/70 border-t border-zinc-200/80 dark:divide-slate-800 dark:border-slate-800">
         <div
           v-for="outlet in businessOutlets"
           :key="outlet.id"
-          class="flex flex-col gap-2 rounded-2xl border border-zinc-200/80 bg-surface p-3.5 sm:flex-row sm:items-center sm:justify-between"
+          class="flex flex-col gap-3 pt-4 first:pt-4 pb-1 sm:flex-row sm:items-center sm:justify-between"
         >
-          <div class="min-w-0 space-y-1">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-sm font-semibold text-ink-primary">{{ outlet.name }}</span>
-              <span
-                v-if="outlet.is_primary"
-                class="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold uppercase text-primary"
-              >
-                Utama
-              </span>
-              <span
-                v-if="outlet.code"
-                class="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink-secondary border border-zinc-200/70"
-              >
-                {{ outlet.code }}
-              </span>
-              <span
-                class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
-                :class="
-                  outlet.status === 'active' && outlet.cloud_access !== false
-                    ? 'bg-emerald-100 text-emerald-700'
-                    : 'bg-amber-100 text-amber-700'
-                "
-              >
-                {{
-                  outlet.status === 'pending_payment'
-                    ? 'Menunggu Pembayaran'
-                    : outlet.status === 'active' && outlet.cloud_access !== false
-                      ? 'Aktif'
-                      : 'Tidak Aktif'
-                }}
-              </span>
+          <div class="flex items-start gap-3 min-w-0">
+            <span
+              class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/8 text-primary dark:bg-indigo-500/15 dark:text-indigo-400"
+            >
+              <AppIcon name="store" class="h-5 w-5" />
+            </span>
+            <div class="min-w-0 space-y-0.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-bold text-ink-primary dark:text-white">{{ outlet.name }}</span>
+                <span
+                  v-if="outlet.is_primary"
+                  class="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary dark:bg-indigo-500/20 dark:text-indigo-300"
+                >
+                  Utama
+                </span>
+                <span
+                  v-if="outlet.code"
+                  class="font-mono text-xs font-medium text-ink-secondary"
+                >
+                  {{ outlet.code }}
+                </span>
+              </div>
+              <p class="text-xs text-ink-secondary">
+                <template v-if="outlet.subscription?.expires_at">
+                  Berlaku hingga {{ formatServerDate(outlet.subscription.expires_at) }}
+                </template>
+                <template v-else-if="outlet.status === 'pending_payment'">
+                  Cabang baru belum memiliki langganan Cloud aktif.
+                </template>
+                <template v-else>
+                  {{ outlet.cloud_access !== false ? 'Langganan Cloud aktif' : 'Perlu pembayaran atau perpanjangan' }}
+                </template>
+              </p>
             </div>
-            <p class="text-xs text-ink-secondary">
-              <template v-if="outlet.subscription?.expires_at">
-                Berlaku hingga {{ formatServerDate(outlet.subscription.expires_at) }}
-              </template>
-              <template v-else-if="outlet.status === 'pending_payment'">
-                Cabang baru belum memiliki langganan Cloud aktif.
-              </template>
-              <template v-else>
-                {{ outlet.cloud_access !== false ? 'Langganan Cloud aktif' : 'Perlu pembayaran atau perpanjangan' }}
-              </template>
-            </p>
           </div>
 
-          <BaseButton
-            v-if="isOwnerRole || businessOutlets.length > 0"
-            size="sm"
-            :variant="outlet.status === 'active' && outlet.cloud_access !== false ? 'secondary' : 'primary'"
-            :data-testid="`my-subscription-pay-outlet-${outlet.id}`"
-            class="shrink-0"
-            @click="payOrRenewOutlet(outlet)"
-          >
-            {{
-              outlet.status === 'pending_payment' || outlet.cloud_access === false
-                ? 'Bayar Cabang'
-                : 'Perpanjang'
-            }}
-          </BaseButton>
+          <div class="flex items-center gap-2.5 shrink-0 pl-13 sm:pl-0">
+            <span
+              class="rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide"
+              :class="
+                outlet.status === 'active' && outlet.cloud_access !== false
+                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+              "
+            >
+              {{
+                outlet.status === 'pending_payment'
+                  ? 'Menunggu Pembayaran'
+                  : outlet.status === 'active' && outlet.cloud_access !== false
+                    ? 'Aktif'
+                    : 'Tidak Aktif'
+              }}
+            </span>
+
+            <button
+              v-if="!outlet.is_primary && (isOwnerRole || businessOutlets.length > 1)"
+              type="button"
+              :data-testid="`my-subscription-pay-outlet-${outlet.id}`"
+              class="inline-flex h-8 items-center justify-center rounded-xl px-3 text-xs font-semibold transition active:scale-95 cursor-pointer"
+              :class="
+                outlet.status === 'active' && outlet.cloud_access !== false
+                  ? 'border border-zinc-200 bg-white text-ink-primary hover:bg-zinc-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                  : 'bg-primary text-white hover:bg-primary-light'
+              "
+              @click="payOrRenewOutlet(outlet)"
+            >
+              {{
+                outlet.status === 'pending_payment' || outlet.cloud_access === false
+                  ? 'Bayar Cabang'
+                  : 'Perpanjang'
+              }}
+            </button>
+          </div>
         </div>
       </div>
     </BaseCard>

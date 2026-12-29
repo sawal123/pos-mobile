@@ -27,6 +27,8 @@
     "@capacitor/network": "^8.0.1",
     "@capacitor/share": "^8.0.3",
     "@capacitor/status-bar": "^8.0.4",
+    "@fontsource-variable/geist": "^6.0.1",
+    "@fontsource-variable/geist-mono": "^6.0.1",
     "@zxing/browser": "0.1.5",
     "@zxing/library": "0.21.3",
     "flatpickr": "^4.6.13",

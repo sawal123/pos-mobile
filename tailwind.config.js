@@ -27,7 +27,26 @@ export default {
         danger: '#DC2626',
       },
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
+        sans: [
+          '"Geist Variable"',
+          'Geist',
+          'Inter',
+          'system-ui',
+          '-apple-system',
+          'BlinkMacSystemFont',
+          '"Segoe UI"',
+          'sans-serif',
+        ],
+        mono: [
+          '"Geist Mono Variable"',
+          '"Geist Mono"',
+          'ui-monospace',
+          'SFMono-Regular',
+          'Menlo',
+          'Monaco',
+          'Consolas',
+          'monospace',
+        ],
       },
       borderRadius: {
         '2xl': '1rem',
