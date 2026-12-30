@@ -1,7 +1,9 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 
+import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseCard from '@/components/base/BaseCard.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
@@ -11,6 +13,7 @@ import { useNotificationStore } from '@/stores/notificationStore'
 import { useProductStore } from '@/stores/productStore'
 import { useSyncPullStore } from '@/stores/syncPullStore'
 
+const router = useRouter()
 const cloudStore = useCloudSessionStore()
 const notificationStore = useNotificationStore()
 const productStore = useProductStore()
@@ -42,6 +45,14 @@ const message = ref('')
 const error = ref('')
 
 const categoryToDelete = ref('')
+
+function handleBack() {
+  if (typeof window !== 'undefined' && window.history.length > 1) {
+    router.back()
+    return
+  }
+  router.push({ name: 'products' })
+}
 
 function resetFeedback() {
   message.value = ''
@@ -125,12 +136,23 @@ function confirmDeleteCategory() {
 
 <template>
   <div class="space-y-6">
-    <section>
-      <p class="text-sm font-medium uppercase tracking-[0.18em] text-primary">Category Management</p>
-      <h1 class="mt-2 text-3xl font-semibold text-ink-primary">Daftar Kategori</h1>
-      <p class="mt-2 text-sm text-ink-secondary">
-        Tambah, ubah, dan hapus kategori bisnis yang dipakai produk.
-      </p>
+    <section class="flex items-start gap-3">
+      <button
+        type="button"
+        data-testid="categories-back-btn"
+        class="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white text-ink-primary shadow-xs transition hover:bg-zinc-50 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 cursor-pointer"
+        aria-label="Kembali"
+        @click="handleBack"
+      >
+        <AppIcon name="chevron-left" class="h-5 w-5" />
+      </button>
+      <div class="min-w-0">
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Category Management</p>
+        <h1 class="mt-1 text-2xl font-bold tracking-tight text-ink-primary sm:text-3xl">Daftar Kategori</h1>
+        <p class="mt-1 text-sm text-ink-secondary">
+          Tambah, ubah, dan hapus kategori bisnis yang dipakai produk.
+        </p>
+      </div>
     </section>
 
     <BaseCard v-if="!isCashier" class="space-y-4">
