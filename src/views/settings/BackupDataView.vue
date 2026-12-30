@@ -296,65 +296,100 @@ function goToSubscription() {
       />
 
       <div
-        class="space-y-3 rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xs dark:border-slate-700/70 dark:bg-slate-900"
+        class="space-y-4 rounded-3xl border border-zinc-200/90 bg-white p-5 shadow-2xs sm:p-6 dark:border-slate-700/70 dark:bg-slate-900"
         data-testid="local-backup-section"
       >
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-center gap-3.5 min-w-0">
             <span
-              class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary dark:bg-indigo-500/20 dark:text-indigo-300"
+              class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F3F2FF] text-primary dark:bg-indigo-500/20 dark:text-indigo-300"
             >
-              <AppIcon name="backup" />
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                <polyline points="17 21 17 13 7 13 7 21" />
+                <polyline points="7 3 7 8 15 8" />
+              </svg>
             </span>
             <div class="min-w-0">
-              <h2 class="text-base font-semibold text-ink-primary dark:text-white">
-                Backup &amp; Restore Sistem (.json)
+              <h2 class="text-base font-bold tracking-tight text-ink-primary sm:text-[17px] dark:text-white">
+                Backup &amp; Restore Perangkat (.json)
               </h2>
-              <p class="text-xs text-ink-secondary">
-                Simpan file sistem untuk dipulihkan kembali saat ganti HP atau install ulang.
+              <p class="mt-0.5 text-xs text-ink-secondary">
+                Simpan file cadangan untuk dipulihkan saat ganti perangkat atau install ulang.
               </p>
             </div>
           </div>
           <span
-            class="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+            class="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
           >
             Gratis
           </span>
         </div>
 
-        <div class="flex flex-wrap gap-2">
-          <BaseButton data-testid="local-backup-now" @click="handleBackup">
-            Backup Data (.json)
-          </BaseButton>
-          <BaseButton
-            variant="secondary"
+        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <button
+            type="button"
+            data-testid="local-backup-now"
+            class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary/40 bg-[#F5F4FF] px-4 text-sm font-semibold text-primary transition hover:bg-primary/10 active:scale-[0.99] cursor-pointer dark:border-indigo-400/50 dark:bg-indigo-500/15 dark:text-indigo-300"
+            @click="handleBackup"
+          >
+            <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>Simpan Backup (.json)</span>
+          </button>
+
+          <button
+            type="button"
             data-testid="settings-menu-restore"
+            class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-200/90 bg-white px-4 text-sm font-semibold text-ink-primary transition hover:border-zinc-300 hover:bg-zinc-50 active:scale-[0.99] cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             @click="handleRestoreClick"
           >
-            Restore Backup
-          </BaseButton>
+            <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <path d="M12 18v-6" />
+              <path d="m9 15 3-3 3 3" />
+            </svg>
+            <span>Pulihkan Backup</span>
+          </button>
         </div>
       </div>
 
       <CloudBackupPanel @locked="handleCloudLocked" />
 
       <div
-        class="space-y-3 rounded-3xl border border-zinc-200 bg-white p-5 shadow-2xs dark:border-slate-700/70 dark:bg-slate-900"
+        class="flex flex-col gap-3 rounded-3xl border border-zinc-200/90 bg-white p-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:p-6 dark:border-slate-700/70 dark:bg-slate-900"
         data-testid="cache-settings-card"
       >
-        <div>
-          <h2 class="text-base font-semibold text-ink-primary dark:text-white">Cache Lokal</h2>
-          <p class="mt-1 text-xs leading-relaxed text-ink-secondary">
-            Bersihkan data produk, transaksi, dan riwayat pada perangkat ini.
-          </p>
+        <div class="flex items-center gap-3.5 min-w-0">
+          <span
+            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400"
+          >
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="3 6 5 6 21 6" />
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+            </svg>
+          </span>
+          <div class="min-w-0">
+            <h2 class="text-base font-bold tracking-tight text-ink-primary dark:text-white">
+              Cache Lokal
+            </h2>
+            <p class="mt-0.5 text-xs leading-relaxed text-ink-secondary">
+              Bersihkan data produk, transaksi, dan riwayat pada perangkat ini.
+            </p>
+          </div>
         </div>
-        <BaseButton
-          variant="danger"
+        <button
+          type="button"
           data-testid="btn-clear-cache"
+          class="inline-flex h-10 shrink-0 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-4 text-xs font-semibold text-rose-600 transition hover:bg-rose-100 active:scale-[0.98] cursor-pointer dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-400"
           @click="showClearCacheConfirm = true"
         >
           Hapus Cache
-        </BaseButton>
+        </button>
       </div>
     </div>
 

@@ -62,7 +62,7 @@ const busyLabel = computed(() => {
     case CLOUD_BACKUP_PHASE.UPLOADING:
       return 'Mengunggah…'
     default:
-      return 'Backup'
+      return 'Backup ke Cloud'
   }
 })
 
@@ -228,23 +228,31 @@ watch(
 
 <template>
   <div
-    class="space-y-4 rounded-3xl border border-zinc-200 bg-surface/60 p-4 dark:border-slate-700/60 dark:bg-[#121726]"
+    class="space-y-4 rounded-3xl border border-zinc-200/90 bg-white p-5 shadow-2xs sm:p-6 dark:border-slate-700/70 dark:bg-slate-900"
     data-testid="cloud-backup-section"
   >
-    <div class="flex items-center justify-between">
-      <div class="flex items-center gap-3">
+    <div class="flex items-start justify-between gap-3">
+      <div class="flex items-center gap-3.5 min-w-0">
         <span
-          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary dark:bg-indigo-500/20 dark:text-indigo-300"
+          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F3F2FF] text-primary dark:bg-indigo-500/20 dark:text-indigo-300"
         >
-          <AppIcon name="cloud" />
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 13v8" />
+            <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" />
+            <path d="m8 17 4-4 4 4" />
+          </svg>
         </span>
         <div class="min-w-0">
-          <h3 class="text-base font-semibold text-ink-primary">Backup Cloud</h3>
-          <p class="text-xs text-ink-secondary">Tersimpan secara privat di Cloud.</p>
+          <h3 class="text-base font-bold tracking-tight text-ink-primary sm:text-[17px] dark:text-white">
+            Backup Cloud
+          </h3>
+          <p class="mt-0.5 text-xs text-ink-secondary" data-testid="cloud-backup-retention">
+            Tersimpan privat di Cloud (maksimal 10 backup terbaru).
+          </p>
         </div>
       </div>
       <span
-        class="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
+        class="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
       >
         Premium
       </span>
@@ -252,44 +260,83 @@ watch(
 
     <div v-if="locked" class="space-y-3" data-testid="cloud-backup-locked">
       <p
-        class="flex items-center gap-2 text-sm text-ink-secondary"
+        class="flex items-center gap-2 rounded-xl bg-[#F5F4FB] px-3.5 py-3 text-xs text-ink-secondary dark:bg-slate-800/70"
         data-testid="cloud-backup-lock-message"
       >
-        <AppIcon name="lock" class="text-amber-500" />
-        {{ lockMessage }}
+        <AppIcon name="lock" class="h-4 w-4 shrink-0 text-amber-500" />
+        <span>{{ lockMessage }}</span>
       </p>
-      <BaseButton
-        size="sm"
-        variant="secondary"
+      <button
+        type="button"
         data-testid="cloud-backup-locked-cta"
+        class="inline-flex h-10 items-center justify-center rounded-xl border border-primary/40 bg-[#F5F4FF] px-4 text-xs font-semibold text-primary transition hover:bg-primary/10 active:scale-[0.99] cursor-pointer"
         @click="emit('locked')"
       >
-        Upgrade
-      </BaseButton>
+        Upgrade ke Premium
+      </button>
     </div>
 
     <template v-else>
-      <div class="flex flex-wrap items-center gap-2">
-        <BaseButton data-testid="cloud-backup-now" :disabled="store.isBusy" @click="handleBackup">
-          {{ busyLabel }}
-        </BaseButton>
+      <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <button
+          type="button"
+          data-testid="cloud-backup-now"
+          :disabled="store.isBusy"
+          class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary/40 bg-[#F5F4FF] px-4 text-sm font-semibold text-primary transition hover:bg-primary/10 active:scale-[0.99] disabled:opacity-55 cursor-pointer dark:border-indigo-400/50 dark:bg-indigo-500/15 dark:text-indigo-300"
+          @click="handleBackup"
+        >
+          <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 13v8" />
+            <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" />
+            <path d="m8 17 4-4 4 4" />
+          </svg>
+          <span>{{ busyLabel }}</span>
+        </button>
+
+        <button
+          type="button"
+          data-testid="cloud-backup-refresh"
+          :disabled="store.listLoading"
+          class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-200/90 bg-white px-4 text-sm font-semibold text-ink-primary transition hover:border-zinc-300 hover:bg-zinc-50 active:scale-[0.99] disabled:opacity-55 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+          @click="handleRefresh"
+        >
+          <svg
+            class="h-4 w-4 shrink-0"
+            :class="store.listLoading ? 'animate-spin' : ''"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <path d="M21 3v6h-6" />
+          </svg>
+          <span>Perbarui Daftar</span>
+        </button>
+      </div>
+
+      <div v-if="canRetry" class="flex justify-end">
         <BaseButton
-          v-if="canRetry"
           size="sm"
           variant="secondary"
           data-testid="cloud-backup-retry"
           :disabled="store.isBusy"
           @click="store.retry()"
         >
-          Retry
+          Coba Lagi
         </BaseButton>
       </div>
 
       <p
         v-if="statusMessage"
-        class="rounded-2xl px-3 py-2 text-sm"
+        class="rounded-xl px-3.5 py-2.5 text-xs font-medium"
         :class="
-          statusTone === 'error' ? 'bg-danger/10 text-danger' : 'bg-emerald-100 text-emerald-700'
+          statusTone === 'error'
+            ? 'border border-danger/20 bg-danger/10 text-danger'
+            : 'border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
         "
         role="status"
         data-testid="cloud-backup-status"
@@ -297,27 +344,10 @@ watch(
         {{ statusMessage }}
       </p>
 
-      <p class="text-xs text-ink-secondary" data-testid="cloud-backup-retention">
-        Cloud menyimpan hingga 10 backup terbaru.
-      </p>
-
       <div class="space-y-2">
-        <div class="flex items-center justify-between">
-          <p class="text-sm font-semibold text-ink-primary">Backup Cloud</p>
-          <button
-            type="button"
-            class="text-xs font-medium text-primary disabled:opacity-50"
-            data-testid="cloud-backup-refresh"
-            :disabled="store.listLoading"
-            @click="handleRefresh"
-          >
-            Perbarui
-          </button>
-        </div>
-
         <p
           v-if="store.listError"
-          class="text-xs text-ink-secondary"
+          class="rounded-xl bg-danger/10 px-3.5 py-2.5 text-xs text-danger"
           data-testid="cloud-backup-list-error"
         >
           {{ store.listError }}
@@ -325,7 +355,7 @@ watch(
 
         <p
           v-if="store.listLoading && store.backups.length === 0"
-          class="text-xs text-ink-secondary"
+          class="rounded-2xl bg-[#F5F4FB] px-4 py-4 text-center text-xs text-ink-secondary dark:bg-slate-800/70"
           data-testid="cloud-backup-list-loading"
         >
           Memuat daftar backup…
@@ -333,37 +363,36 @@ watch(
 
         <p
           v-else-if="store.backups.length === 0"
-          class="text-xs text-ink-secondary"
+          class="rounded-2xl bg-[#F5F4FB] px-4 py-4 text-center text-xs text-ink-secondary dark:bg-slate-800/70"
           data-testid="cloud-backup-empty"
         >
-          Belum ada backup Cloud.
+          Belum ada backup Cloud tersimpan.
         </p>
 
         <ul v-else class="space-y-2" data-testid="cloud-backup-list">
           <li
             v-for="backup in store.backups"
             :key="backup.uuid"
-            class="rounded-2xl border border-zinc-100 bg-card px-3 py-2 dark:border-slate-700/60"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200/80 bg-[#F8F7FC] px-4 py-3 dark:border-slate-700/60 dark:bg-slate-800/60"
             data-testid="cloud-backup-item"
           >
-            <p class="text-sm font-medium text-ink-primary" data-testid="cloud-backup-item-date">
-              {{ formatDate(backup.createdAt) }}
-            </p>
-            <p class="text-xs text-ink-secondary">Perangkat: {{ deviceLabel(backup) }}</p>
-            <p class="text-xs text-ink-secondary">
-              Ukuran: {{ formatSize(backup.sizeBytes) }} · Schema: v{{ backup.schemaVersion }}
-            </p>
-            <div class="mt-2">
-              <BaseButton
-                size="sm"
-                variant="secondary"
-                data-testid="cloud-backup-restore"
-                :disabled="restoreStore.isBusy || restoreStore.awaitingConfirmation"
-                @click="handleRestore(backup)"
-              >
-                Restore
-              </BaseButton>
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-ink-primary dark:text-white" data-testid="cloud-backup-item-date">
+                {{ formatDate(backup.createdAt) }}
+              </p>
+              <p class="mt-0.5 text-xs text-ink-secondary">
+                {{ deviceLabel(backup) }} · {{ formatSize(backup.sizeBytes) }} · v{{ backup.schemaVersion }}
+              </p>
             </div>
+            <BaseButton
+              size="sm"
+              variant="secondary"
+              data-testid="cloud-backup-restore"
+              :disabled="restoreStore.isBusy || restoreStore.awaitingConfirmation"
+              @click="handleRestore(backup)"
+            >
+              Restore
+            </BaseButton>
           </li>
         </ul>
 
