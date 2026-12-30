@@ -1051,11 +1051,27 @@ export function createSyncPushService({
           const plannedFingerprint =
             existingEnvelope.conditionFingerprint ?? existingEnvelope.rejectionFingerprint ?? null
 
-          if (plannedFingerprint !== null && currentFingerprint === plannedFingerprint) {
+          const savedViolations = Array.isArray(existingEnvelope.rejectionViolations)
+            ? existingEnvelope.rejectionViolations
+            : []
+          const isStrictlyRoleViolation =
+            savedViolations.length > 0 &&
+            savedViolations.every((v) =>
+              ['cashier_entity_not_allowed', 'cashier_delete_not_allowed', 'role_not_supported'].includes(
+                String(v?.reason ?? ''),
+              ),
+            )
+
+          // Allow manual retry or non-role server rejections (e.g. promo_not_found
+          // after a backend fix) to clear the stale rejected envelope and re-attempt.
+          const shouldShortCircuit =
+            plannedFingerprint !== null &&
+            currentFingerprint === plannedFingerprint &&
+            isStrictlyRoleViolation &&
+            options?.forceRetry !== true
+
+          if (shouldShortCircuit) {
             const remaining = await activeQueueService.countPending()
-            const savedViolations = Array.isArray(existingEnvelope.rejectionViolations)
-              ? existingEnvelope.rejectionViolations
-              : []
             const savedViolationSummary =
               savedViolations.length > 0
                 ? ` (${savedViolations
