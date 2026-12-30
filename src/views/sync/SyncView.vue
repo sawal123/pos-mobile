@@ -1095,37 +1095,48 @@ function handleBack() {
       </p>
     </BaseCard>
 
-    <!-- Manual Sync Action Panel -->
-    <BaseCard class="space-y-4" data-testid="sync-action-panel">
-      <div class="flex items-start justify-between gap-3">
-        <div>
-          <h4 class="text-base font-bold text-ink-primary">Aksi Sinkronisasi</h4>
-          <p class="text-xs text-ink-secondary mt-0.5">
-            Kirim perubahan data penjualan dan stok ke server
-          </p>
+    <!-- Unified Sync Data Action Panel -->
+    <BaseCard
+      class="space-y-4 !rounded-2xl !border-zinc-200/90 !p-5 sm:!p-6 dark:!border-slate-800"
+      data-testid="sync-action-panel"
+    >
+      <!-- Header -->
+      <div class="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
+        <div class="flex items-start gap-3 min-w-0">
+          <span
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary dark:bg-indigo-500/15 dark:text-indigo-400"
+          >
+            <AppIcon name="sync" class="h-5 w-5" :class="isSyncing ? 'animate-spin' : ''" />
+          </span>
+          <div class="min-w-0">
+            <h4 class="text-base font-bold text-ink-primary dark:text-white">Sinkronisasi Data</h4>
+            <p class="mt-0.5 text-xs text-ink-secondary">
+              Kirim perubahan penjualan dan stok ke server Cloud.
+            </p>
+          </div>
         </div>
 
-        <div class="text-right">
+        <span
+          class="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
+          :class="syncBadgeClass"
+          data-testid="pending-data-badge"
+        >
           <span
-            class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold"
-            :class="syncBadgeClass"
-            data-testid="pending-data-badge"
-          >
-            {{ syncBadgeLabel }}
-          </span>
-        </div>
+            class="h-1.5 w-1.5 rounded-full"
+            :class="pendingCount > 0 ? 'bg-amber-500' : isSyncReady ? 'bg-emerald-500' : 'bg-rose-500'"
+          />
+          <span>{{ syncBadgeLabel }}</span>
+        </span>
       </div>
 
-      <div class="rounded-2xl border border-zinc-200/80 bg-surface/70 p-4 space-y-2">
-        <div class="flex items-center justify-between text-xs">
-          <span class="text-ink-secondary">Data lokal belum terkirim:</span>
-          <div class="flex items-center gap-2">
-            <span
-              class="font-mono font-bold text-ink-primary text-sm"
-              data-testid="pending-count-value"
-            >
-              {{ pendingCount }}
-            </span>
+      <!-- 2-Column Compact Status Box -->
+      <div class="grid grid-cols-1 gap-4 rounded-2xl bg-surface p-4 sm:grid-cols-2 dark:bg-slate-800/50">
+        <div>
+          <p class="text-xs font-medium text-ink-secondary">Belum Terkirim</p>
+          <div class="mt-1 flex flex-wrap items-center gap-2">
+            <p class="text-sm font-bold text-ink-primary dark:text-white">
+              <span class="font-mono" data-testid="pending-count-value">{{ pendingCount }}</span> data
+            </p>
             <button
               v-if="pendingCount > 0"
               type="button"
@@ -1137,18 +1148,21 @@ function handleBack() {
             </button>
           </div>
         </div>
-        <div class="flex items-center justify-between text-xs border-t border-zinc-200/50 pt-2">
-          <span class="text-ink-secondary">Terakhir disinkronkan:</span>
-          <span class="font-medium text-ink-primary" data-testid="last-sync-time">
+        <div>
+          <p class="text-xs font-medium text-ink-secondary">Terakhir Sinkron</p>
+          <p
+            class="mt-1 text-sm font-bold text-ink-primary dark:text-white"
+            data-testid="last-sync-time"
+          >
             {{ lastSyncFormatted }}
-          </span>
+          </p>
         </div>
       </div>
 
       <!-- Feedback alert -->
       <div
         v-if="syncFeedback"
-        class="rounded-2xl p-3 text-xs flex flex-col gap-2"
+        class="rounded-xl p-3 text-xs flex flex-col gap-2"
         :class="
           syncFeedback.type === 'error'
             ? 'bg-danger/10 text-danger'
@@ -1180,223 +1194,233 @@ function handleBack() {
         </div>
       </div>
 
-      <!-- Trigger Button -->
-      <div>
-        <BaseButton
-          block
+      <!-- 2-Column Primary & Pull Actions -->
+      <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <button
+          type="button"
           data-testid="btn-sync-now"
           :disabled="isSyncing || (!isOnline && !cloudStore.isLinked)"
+          class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-primary-light active:scale-[0.99] disabled:opacity-50 cursor-pointer"
+          :class="{ 'sm:col-span-2': !canPullFromCloud }"
           @click="handleSyncNow"
         >
-          <span v-if="isSyncing" class="flex items-center justify-center gap-2">
-            <span
-              class="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-spin"
-            />
-            <span>Sinkronisasi...</span>
-          </span>
-          <span v-else class="flex items-center justify-center gap-2">
-            <AppIcon name="sync" class="h-4 w-4" />
-            <span>Sinkronkan Sekarang</span>
-          </span>
-        </BaseButton>
+          <span
+            v-if="isSyncing"
+            class="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-spin"
+          />
+          <AppIcon v-else name="sync" class="h-4 w-4 shrink-0" />
+          <span>{{ isSyncing ? 'Menyinkronkan...' : 'Sinkronkan Sekarang' }}</span>
+        </button>
 
-        <div v-if="canPullFromCloud" class="mt-2.5 flex flex-col gap-2">
-          <BaseButton
-            variant="secondary"
-            block
-            data-testid="btn-pull-cloud"
-            :disabled="
-              isPulling || isSyncing || isClearingCache || (!isOnline && !cloudStore.isLinked)
-            "
-            @click="handlePullNow"
-          >
-            <span v-if="isPulling" class="flex items-center justify-center gap-2">
-              <span
-                class="h-4 w-4 rounded-full border-2 border-primary/30 border-t-primary animate-spin"
-              />
-              <span>Mengunduh...</span>
-            </span>
-            <span v-else class="flex items-center justify-center gap-2">
-              <AppIcon name="download" class="h-4 w-4" />
-              <span>Tarik Data Cloud</span>
-            </span>
-          </BaseButton>
-
-            <!-- Bantuan & Opsi Pemulihan Lanjutan (Collapsible) -->
-            <div class="mt-1 pt-2 border-t border-zinc-100 dark:border-slate-800">
-              <button
-                type="button"
-                class="w-full flex items-center justify-between text-xs font-medium text-ink-secondary hover:text-ink-primary transition py-1.5 cursor-pointer"
-                @click="showAdvancedSyncOptions = !showAdvancedSyncOptions"
-              >
-                <span>Bantuan &amp; Opsi Pemulihan Lanjutan</span>
-                <span class="text-xs font-bold text-ink-secondary">{{ showAdvancedSyncOptions ? '▲ Tutup' : '▼ Buka' }}</span>
-              </button>
-
-              <div v-show="showAdvancedSyncOptions" class="mt-2.5 flex flex-col gap-2.5">
-                <!-- Opsi 1: Antrekan Ulang Transaksi Offline -->
-                <div class="rounded-xl border border-zinc-200/80 bg-zinc-50/60 p-3 space-y-2 dark:border-slate-800 dark:bg-slate-800/40">
-                  <div>
-                    <h5 class="text-xs font-bold text-ink-primary dark:text-white">Antrekan Ulang Transaksi</h5>
-                    <p class="text-[11px] text-ink-secondary mt-0.5 leading-relaxed">
-                      Kirim kembali data penjualan offline lokal yang belum tercatat ke server.
-                    </p>
-                  </div>
-                  <BaseButton
-                    variant="outline"
-                    size="sm"
-                    block
-                    class="h-8 text-xs font-semibold"
-                    data-testid="btn-requeue-offline"
-                    :disabled="isAnyBusy"
-                    @click="handleRequeueTransactions"
-                  >
-                    <span v-if="isRequeueing" class="flex items-center justify-center gap-1.5">
-                      <span class="h-3.5 w-3.5 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
-                      <span>Memeriksa...</span>
-                    </span>
-                    <span v-else class="flex items-center justify-center gap-1.5">
-                      <AppIcon name="refresh" class="h-3.5 w-3.5 shrink-0" />
-                      <span>Antrekan Ulang</span>
-                    </span>
-                  </BaseButton>
-                </div>
-
-                <!-- Opsi 2: Pulihkan Data Offline ke Cloud -->
-                <div class="rounded-xl border border-amber-200/80 bg-amber-50/50 p-3 space-y-2 dark:border-amber-900/40 dark:bg-amber-950/20">
-                  <div>
-                    <h5 class="text-xs font-bold text-amber-900 dark:text-amber-200">Pulihkan Data Offline</h5>
-                    <p class="text-[11px] text-amber-700 dark:text-amber-300/80 mt-0.5 leading-relaxed">
-                      Gabungkan data transaksi offline lokal ke akun Cloud saat ini.
-                    </p>
-                  </div>
-                  <BaseButton
-                    variant="outline"
-                    size="sm"
-                    block
-                    class="h-8 text-xs font-semibold border-amber-400 bg-white text-amber-800 hover:bg-amber-100/70 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
-                    data-testid="btn-restore-offline-action"
-                    :disabled="isAnyBusy"
-                    :loading="isRestoringWorkspace"
-                    @click="handleRestoreWorkspaceData('local:default')"
-                  >
-                    <span class="flex items-center justify-center gap-1.5">
-                      <AppIcon name="download" class="h-3.5 w-3.5 shrink-0" />
-                      <span>Pulihkan Data</span>
-                    </span>
-                  </BaseButton>
-                </div>
-
-                <!-- Opsi 3: Muat Ulang dari Cloud -->
-                <div class="rounded-xl border border-rose-100 bg-rose-50/40 p-3 space-y-2 dark:border-rose-950/60 dark:bg-rose-950/15">
-                  <div>
-                    <h5 class="text-xs font-bold text-rose-900 dark:text-rose-200">Muat Ulang dari Cloud</h5>
-                    <p class="text-[11px] text-rose-700/80 dark:text-rose-300/80 mt-0.5 leading-relaxed">
-                      Bersihkan cache lokal dan unduh ulang seluruh data terbaru dari server.
-                    </p>
-                  </div>
-                  <BaseButton
-                    variant="ghost"
-                    size="sm"
-                    block
-                    class="h-8 text-xs font-semibold text-danger border border-rose-200/80 bg-white hover:bg-danger/10 dark:border-rose-900/60 dark:bg-slate-900"
-                    data-testid="btn-manual-clear-cache"
-                    :disabled="isAnyBusy"
-                    @click="requestClearAndPull"
-                  >
-                    <span v-if="isClearingCache">Memuat ulang...</span>
-                    <span v-else class="flex items-center justify-center gap-1.5">
-                      <AppIcon name="refresh" class="h-3.5 w-3.5 shrink-0" />
-                      <span>Muat ulang dari Cloud</span>
-                    </span>
-                  </BaseButton>
-                </div>
-              </div>
-            </div>
-        </div>
-
-        <p
-          v-else
-          class="mt-3 rounded-2xl bg-surface px-3 py-2 text-center text-[11px] leading-relaxed text-ink-secondary"
-          data-testid="sync-free-plan-note"
+        <button
+          v-if="canPullFromCloud"
+          type="button"
+          data-testid="btn-pull-cloud"
+          :disabled="
+            isPulling || isSyncing || isClearingCache || (!isOnline && !cloudStore.isLinked)
+          "
+          class="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-200/90 bg-surface px-4 text-sm font-semibold text-ink-primary transition hover:bg-zinc-100/80 active:scale-[0.99] disabled:opacity-50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700/70"
+          @click="handlePullNow"
         >
-          Paket Free: data hanya tersimpan di perangkat ini. Tarik data Cloud tidak tersedia —
-          aktifkan paket Cloud untuk menyinkronkan antar perangkat.
-        </p>
-
-        <p v-if="!isOnline" class="text-center text-[11px] text-zinc-400 mt-2">
-          Perangkat sedang offline. Sambungkan WiFi atau data seluler untuk sinkronisasi.
-        </p>
+          <span
+            v-if="isPulling"
+            class="h-4 w-4 rounded-full border-2 border-primary/30 border-t-primary animate-spin"
+          />
+          <AppIcon v-else name="download" class="h-4 w-4 shrink-0 text-ink-secondary" />
+          <span>{{ isPulling ? 'Mengunduh...' : 'Ambil Data Terbaru' }}</span>
+        </button>
       </div>
-    </BaseCard>
 
-    <!-- Auto-Sync Toggle Card -->
-    <BaseCard class="space-y-3" data-testid="auto-sync-card">
-      <label class="flex cursor-pointer items-center justify-between gap-4">
-        <div>
-          <span class="block text-sm font-bold text-ink-primary">Sinkronisasi Otomatis</span>
-          <span class="mt-0.5 block text-xs leading-relaxed text-ink-secondary">
-            Otomatis sinkronkan data ketika perangkat terhubung ke internet.
+      <p
+        v-if="!canPullFromCloud"
+        class="rounded-xl bg-surface px-3 py-2 text-center text-[11px] leading-relaxed text-ink-secondary"
+        data-testid="sync-free-plan-note"
+      >
+        Paket Free: data hanya tersimpan di perangkat ini. Tarik data Cloud tidak tersedia —
+        aktifkan paket Cloud untuk menyinkronkan antar perangkat.
+      </p>
+
+      <p v-if="!isOnline" class="text-center text-[11px] text-zinc-400">
+        Perangkat sedang offline. Sambungkan WiFi atau data seluler untuk sinkronisasi.
+      </p>
+
+      <!-- Integrated Auto-Sync Toggle Row -->
+      <div
+        class="border-t border-zinc-200/80 pt-4 dark:border-slate-800"
+        data-testid="auto-sync-card"
+      >
+        <label class="flex cursor-pointer items-center justify-between gap-4">
+          <div class="min-w-0">
+            <span class="block text-sm font-bold text-ink-primary dark:text-white">
+              Sinkronisasi Otomatis
+            </span>
+            <span class="mt-0.5 block text-xs leading-relaxed text-ink-secondary">
+              Kirim data otomatis saat perangkat terhubung ke internet.
+            </span>
+          </div>
+          <span class="relative inline-flex shrink-0 items-center">
+            <input
+              v-model="autoSyncDraft"
+              data-testid="auto-sync-switch"
+              type="checkbox"
+              role="switch"
+              class="peer sr-only"
+              @change="handleToggleAutoSync"
+            />
+            <span
+              class="h-6 w-11 rounded-full bg-zinc-200 transition-colors peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-primary/40 dark:bg-slate-700 after:content-[''] after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow-xs after:transition-transform peer-checked:after:translate-x-5"
+            />
           </span>
+        </label>
+      </div>
+
+      <!-- Collapsible Advanced Recovery Options -->
+      <div
+        v-if="canPullFromCloud"
+        class="border-t border-zinc-200/80 pt-4 dark:border-slate-800"
+      >
+        <button
+          type="button"
+          class="flex w-full items-center justify-between text-sm font-bold text-ink-primary transition hover:text-primary cursor-pointer dark:text-white"
+          @click="showAdvancedSyncOptions = !showAdvancedSyncOptions"
+        >
+          <span>Opsi Pemulihan Lanjutan</span>
+          <span class="inline-flex items-center gap-1 text-xs font-semibold text-ink-secondary">
+            <span>{{ showAdvancedSyncOptions ? 'Tutup' : 'Buka' }}</span>
+            <svg
+              class="h-3.5 w-3.5 transition-transform duration-200"
+              :class="{ 'rotate-180': showAdvancedSyncOptions }"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </span>
+        </button>
+
+        <div
+          v-show="showAdvancedSyncOptions"
+          class="mt-3 divide-y divide-zinc-200/70 rounded-2xl bg-surface/80 px-4 py-1 dark:divide-slate-700/60 dark:bg-slate-800/50"
+        >
+          <!-- Row 1: Kirim Ulang Transaksi Tertunda -->
+          <div class="flex flex-col gap-2.5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div class="min-w-0">
+              <h5 class="text-sm font-bold text-ink-primary dark:text-white">
+                Kirim Ulang Transaksi Tertunda
+              </h5>
+              <p class="mt-0.5 text-xs text-ink-secondary">
+                Kirim kembali penjualan offline yang belum tercatat di server.
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="btn-requeue-offline"
+              :disabled="isAnyBusy"
+              class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-zinc-200/90 bg-white px-3.5 text-xs font-semibold text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-[0.98] disabled:opacity-50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              @click="handleRequeueTransactions"
+            >
+              <AppIcon name="refresh" class="h-3.5 w-3.5 shrink-0" :class="{ 'animate-spin': isRequeueing }" />
+              <span>{{ isRequeueing ? 'Memeriksa...' : 'Kirim Ulang' }}</span>
+            </button>
+          </div>
+
+          <!-- Row 2: Gabungkan Data Offline -->
+          <div class="flex flex-col gap-2.5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div class="min-w-0">
+              <h5 class="text-sm font-bold text-ink-primary dark:text-white">
+                Gabungkan Data Offline
+              </h5>
+              <p class="mt-0.5 text-xs text-ink-secondary">
+                Salin transaksi offline ke akun Cloud yang sedang aktif.
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="btn-restore-offline-action"
+              :disabled="isAnyBusy || isRestoringWorkspace"
+              class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-amber-300/90 bg-amber-50 px-3.5 text-xs font-semibold text-amber-900 shadow-2xs transition hover:bg-amber-100/80 active:scale-[0.98] disabled:opacity-50 cursor-pointer dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200"
+              @click="handleRestoreWorkspaceData('local:default')"
+            >
+              <AppIcon name="download" class="h-3.5 w-3.5 shrink-0" />
+              <span>{{ isRestoringWorkspace ? 'Menggabungkan...' : 'Gabungkan' }}</span>
+            </button>
+          </div>
+
+          <!-- Row 3: Muat Ulang dari Cloud -->
+          <div class="flex flex-col gap-2.5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div class="min-w-0">
+              <h5 class="text-sm font-bold text-rose-700 dark:text-rose-400">
+                Muat Ulang dari Cloud
+              </h5>
+              <p class="mt-0.5 text-xs text-ink-secondary">
+                Hapus cache perangkat dan unduh ulang seluruh data terbaru.
+              </p>
+            </div>
+            <button
+              type="button"
+              data-testid="btn-manual-clear-cache"
+              :disabled="isAnyBusy"
+              class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-rose-200/90 bg-rose-50 px-3.5 text-xs font-semibold text-rose-700 shadow-2xs transition hover:bg-rose-100/80 active:scale-[0.98] disabled:opacity-50 cursor-pointer dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
+              @click="requestClearAndPull"
+            >
+              <AppIcon name="refresh" class="h-3.5 w-3.5 shrink-0" :class="{ 'animate-spin': isClearingCache }" />
+              <span>{{ isClearingCache ? 'Memuat...' : 'Muat Ulang' }}</span>
+            </button>
+          </div>
         </div>
-        <input
-          v-model="autoSyncDraft"
-          data-testid="auto-sync-switch"
-          type="checkbox"
-          role="switch"
-          class="size-5 shrink-0 accent-primary cursor-pointer"
-          @change="handleToggleAutoSync"
-        />
-      </label>
+      </div>
     </BaseCard>
 
     <!-- Local Offline Data Summary Card -->
-    <BaseCard class="space-y-3" data-testid="local-data-summary-card">
+    <BaseCard
+      class="space-y-4 !rounded-2xl !border-zinc-200/90 !p-5 sm:!p-6 dark:!border-slate-800"
+      data-testid="local-data-summary-card"
+    >
       <div>
-        <h4 class="text-sm font-bold text-ink-primary">Ringkasan Data Lokal Perangkat</h4>
-        <p class="text-xs text-ink-secondary">Data tersimpan di penyimpanan lokal SQLite HP</p>
+        <h4 class="text-base font-bold text-ink-primary dark:text-white">
+          Data Tersimpan di Perangkat
+        </h4>
+        <p class="mt-0.5 text-xs text-ink-secondary">
+          Ringkasan data kasir yang tersimpan secara offline di perangkat ini.
+        </p>
       </div>
 
-      <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div class="rounded-2xl bg-surface p-3 text-center">
-          <p class="text-[10px] font-medium uppercase tracking-wider text-ink-secondary">
-            Transaksi
-          </p>
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div class="rounded-2xl bg-surface p-3.5 dark:bg-slate-800/50">
+          <p class="text-xs font-medium text-ink-secondary">Transaksi</p>
           <p
-            class="mt-1 font-mono text-base font-bold text-ink-primary"
+            class="mt-1.5 font-mono text-2xl font-bold tracking-tight text-ink-primary dark:text-white"
             data-testid="local-tx-count"
           >
             {{ transactionStore.items.length }}
           </p>
         </div>
-        <div class="rounded-2xl bg-surface p-3 text-center">
-          <p class="text-[10px] font-medium uppercase tracking-wider text-ink-secondary">
-            Entri Kas
-          </p>
+        <div class="rounded-2xl bg-surface p-3.5 dark:bg-slate-800/50">
+          <p class="text-xs font-medium text-ink-secondary">Catatan Kas</p>
           <p
-            class="mt-1 font-mono text-base font-bold text-ink-primary"
+            class="mt-1.5 font-mono text-2xl font-bold tracking-tight text-ink-primary dark:text-white"
             data-testid="local-cash-count"
           >
             {{ cashStore.entries.length }}
           </p>
         </div>
-        <div class="rounded-2xl bg-surface p-3 text-center">
-          <p class="text-[10px] font-medium uppercase tracking-wider text-ink-secondary">
-            Produk/Layanan
-          </p>
+        <div class="rounded-2xl bg-surface p-3.5 dark:bg-slate-800/50">
+          <p class="text-xs font-medium text-ink-secondary">Produk</p>
           <p
-            class="mt-1 font-mono text-base font-bold text-ink-primary"
+            class="mt-1.5 font-mono text-2xl font-bold tracking-tight text-ink-primary dark:text-white"
             data-testid="local-product-count"
           >
             {{ productStore.products.length }}
           </p>
         </div>
-        <div class="rounded-2xl bg-surface p-3 text-center">
-          <p class="text-[10px] font-medium uppercase tracking-wider text-ink-secondary">
-            Pelanggan
-          </p>
+        <div class="rounded-2xl bg-surface p-3.5 dark:bg-slate-800/50">
+          <p class="text-xs font-medium text-ink-secondary">Pelanggan</p>
           <p
-            class="mt-1 font-mono text-base font-bold text-ink-primary"
+            class="mt-1.5 font-mono text-2xl font-bold tracking-tight text-ink-primary dark:text-white"
             data-testid="local-customer-count"
           >
             {{ customerStore.customers.length }}
@@ -1404,50 +1428,48 @@ function handleBack() {
         </div>
       </div>
 
-      <!-- Diagnostik ruang kerja: menjelaskan "data hilang" yang sebenarnya
-           hanya berada di ruang kerja lain. -->
+      <!-- Diagnostik ruang kerja -->
       <div
-        v-if="workspaceFootprint"
-        class="space-y-2 border-t border-zinc-200/60 pt-3 text-[11px] text-ink-secondary dark:border-slate-700/50"
+        v-if="workspaceFootprint && workspaceFootprint.others.length > 0"
+        class="rounded-2xl border border-amber-200/90 bg-amber-50/90 p-4 text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/35 dark:text-amber-200"
         data-testid="workspace-footprint"
       >
-        <p>
-          Ruang kerja aktif:
-          <span class="font-mono font-semibold text-ink-primary">{{
-            workspaceFootprint.active || '—'
-          }}</span>
-        </p>
-
         <div
-          v-if="workspaceFootprint.others.length > 0"
-          class="rounded-xl border border-amber-200 bg-amber-50 p-2.5 leading-relaxed text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200"
+          class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
           data-testid="workspace-other-data"
         >
-          <p class="font-semibold">Data dari ruang kerja lain masih tersimpan</p>
-          <ul class="mt-1 list-disc pl-4">
-            <li v-for="other in workspaceFootprint.others" :key="other.id">
-              <span class="font-mono">{{ other.id }}</span> — {{ other.name }}:
-              {{ other.products }} produk, {{ other.transactions }} transaksi,
-              {{ other.customers }} pelanggan
-            </li>
-          </ul>
-          <p class="mt-1">
-            Data tersebut tidak hilang, hanya tidak sedang aktif di ruang kerja ini. Anda dapat memulihkan dan menggabungkan data tersebut ke akun saat ini.
-          </p>
-          <div v-if="workspaceRestoreFeedback" class="mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-            {{ workspaceRestoreFeedback }}
-          </div>
-          <div v-else class="mt-2.5 flex flex-wrap gap-2">
-            <BaseButton
-              size="sm"
-              variant="primary"
-              :loading="isRestoringWorkspace"
-              @click="handleRestoreWorkspaceData(workspaceFootprint.others[0].id)"
+          <div class="min-w-0 flex-1 space-y-0.5">
+            <p class="flex items-center gap-2 text-sm font-bold">
+              <AppIcon name="products" class="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
+              <span>
+                {{ workspaceFootprint.others[0].products }} produk
+                <template v-if="workspaceFootprint.others[0].transactions > 0">
+                  &amp; {{ workspaceFootprint.others[0].transactions }} transaksi
+                </template>
+                offline belum digabung
+              </span>
+            </p>
+            <p class="text-xs text-amber-900/80 dark:text-amber-300/90">
+              Data dari mode offline sebelumnya masih tersimpan aman di perangkat.
+            </p>
+            <p
+              v-if="workspaceRestoreFeedback"
+              class="pt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
             >
-              <AppIcon name="download" class="mr-1.5 size-3.5" />
-              Pulihkan Data ke Akun Ini
-            </BaseButton>
+              {{ workspaceRestoreFeedback }}
+            </p>
           </div>
+
+          <button
+            v-if="!workspaceRestoreFeedback"
+            type="button"
+            :disabled="isRestoringWorkspace"
+            class="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-amber-300/80 bg-white px-3.5 text-xs font-semibold text-ink-primary shadow-2xs transition hover:bg-amber-50 active:scale-[0.98] disabled:opacity-50 cursor-pointer dark:border-amber-800 dark:bg-slate-900 dark:text-white"
+            @click="handleRestoreWorkspaceData(workspaceFootprint.others[0].id)"
+          >
+            <AppIcon name="download" class="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
+            <span>{{ isRestoringWorkspace ? 'Menggabungkan...' : 'Gabungkan Data' }}</span>
+          </button>
         </div>
       </div>
     </BaseCard>
