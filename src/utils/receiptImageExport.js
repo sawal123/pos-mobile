@@ -19,6 +19,26 @@ function wrapCanvasText(ctx, text, maxWidth) {
   return lines
 }
 
+function drawRoundedRect(ctx, x, y, w, h, r) {
+  if (typeof ctx.roundRect === 'function') {
+    ctx.beginPath()
+    ctx.roundRect(x, y, w, h, r)
+    return
+  }
+  const radius = Math.min(r, w / 2, h / 2)
+  ctx.beginPath()
+  ctx.moveTo(x + radius, y)
+  ctx.lineTo(x + w - radius, y)
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius)
+  ctx.lineTo(x + w, y + h - radius)
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h)
+  ctx.lineTo(x + radius, y + h)
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius)
+  ctx.lineTo(x, y + radius)
+  ctx.quadraticCurveTo(x, y, x + radius, y)
+  ctx.closePath()
+}
+
 /**
  * Render a clean high-resolution (2x) PNG image of a receipt using HTML5 Canvas.
  * Works 100% offline with zero external dependencies.
@@ -71,7 +91,7 @@ export function renderReceiptToDataUrl({ transaction, business, receiptSettings 
   if (String(transaction?.paymentMethod || '').toLowerCase() === 'cash' && transaction?.cashReceived != null) {
     estimatedHeight += 48
   }
-  estimatedHeight += 110
+  estimatedHeight += wrapCanvasText(sctx, footerText, innerW).length * 18 + 160
 
   const canvas = document.createElement('canvas')
   canvas.width = width * scale
@@ -127,8 +147,7 @@ export function renderReceiptToDataUrl({ transaction, business, receiptSettings 
   const pillW = isUnpaid ? 112 : 84
   const pillH = 24
   ctx.fillStyle = isUnpaid ? '#FEF3C7' : '#D1FAE5'
-  ctx.beginPath()
-  ctx.roundRect((width - pillW) / 2, y - 16, pillW, pillH, 12)
+  drawRoundedRect(ctx, (width - pillW) / 2, y - 16, pillW, pillH, 12)
   ctx.fill()
   ctx.fillStyle = isUnpaid ? '#B45309' : '#047857'
   ctx.font = '700 11px system-ui, -apple-system, sans-serif'
@@ -223,8 +242,7 @@ export function renderReceiptToDataUrl({ transaction, business, receiptSettings 
   // Total box
   y += 2
   ctx.fillStyle = '#F9FAFB'
-  ctx.beginPath()
-  ctx.roundRect(padX, y - 16, innerW, 38, 12)
+  drawRoundedRect(ctx, padX, y - 16, innerW, 38, 12)
   ctx.fill()
 
   ctx.textAlign = 'left'

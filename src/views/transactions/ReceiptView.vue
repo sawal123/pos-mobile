@@ -57,8 +57,8 @@ async function handleDownloadReceipt() {
   try {
     const res = await downloadReceiptImage({
       transaction: transaction.value,
-      business: businessSnapshot.value,
-      receiptSettings: receiptStore.settings,
+      business: business.value,
+      receiptSettings: effectiveReceiptSettings.value,
     })
     if (res?.ok) {
       printFeedback.value = `Struk berhasil disimpan (${res.fileName}).`
