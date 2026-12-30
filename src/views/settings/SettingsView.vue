@@ -13,22 +13,8 @@ import { APP_VERSION } from '@/constants/appInfo'
 import SettingsMenuItem from '@/components/settings/SettingsMenuItem.vue'
 import SettingsSection from '@/components/settings/SettingsSection.vue'
 import ReceiptSettingsPanel from '@/components/settings/ReceiptSettingsPanel.vue'
-import CloudBackupPanel from '@/components/settings/CloudBackupPanel.vue'
-import LocalDataExportPanel from '@/components/settings/LocalDataExportPanel.vue'
 import { clearLocalCache } from '@/services/localCacheService'
-import {
-  captureLocalSafetyBackup,
-  clearLocalSafetyBackup,
-  restoreLocalSafetyBackup,
-} from '@/services/localSafetyBackup'
-import { saveOrShareJsonBackup } from '@/services/dataExportService'
 import { apiRequest } from '@/services/cloud/apiClient'
-import {
-  RESTORE_CONFIRMATION_MESSAGE,
-  createBackupPayload,
-  validateBackupPayload,
-} from '@/services/backupService'
-import { RESTORE_MODE, getActiveRestoreSafetyEngine } from '@/services/restoreSafetyEngine'
 import {
   isNativePrinterPlatform,
   listPairedPrinters,
@@ -159,7 +145,6 @@ function toggleSection(section) {
 
 const lockedFeature = ref(null)
 const showPrinterSheet = ref(false)
-const backupInputRef = ref(null)
 const feedbackType = ref('success')
 const feedbackMessage = ref('')
 
@@ -305,8 +290,6 @@ const cloudCheckedLabel = computed(() => {
 })
 
 const showDisconnectConfirm = ref(false)
-const showClearCacheConfirm = ref(false)
-const isClearingCache = ref(false)
 
 const pendingLogoutCount = computed(() => {
   return syncPushStore?.pendingCount || syncStatusStore?.pendingCount || 0
@@ -412,70 +395,6 @@ watch(() => cloudLinked.value, () => {
   void checkOfflineBackup()
 })
 
-async function handleClearCache() {
-  isClearingCache.value = true
-  const adapter = cloudStore.adapter
-  let backup = null
-
-  try {
-    // Snapshot dulu: pembersihan ini menghapus data lokal, dan bila pemuatan
-    // ulang dari Cloud gagal, data harus bisa dikembalikan.
-    backup = await captureLocalSafetyBackup({ adapter })
-
-    await clearLocalCache({
-      adapter,
-      scheduler: cloudStore.scheduler,
-      resetBusiness: false,
-    })
-    showClearCacheConfirm.value = false
-    setFeedback('success', 'Data cache lokal berhasil dibersihkan.')
-
-    if (cloudStore.isLinked && cloudStore.isOperationalCloudAccess) {
-      try {
-        await syncContextGuardStore.check()
-        const pullRes = await syncPullStore.pullNow({ initialCloudRead: true })
-        if (pullRes.ok) {
-          clearLocalSafetyBackup()
-          setFeedback(
-            'success',
-            'Data cache dibersihkan dan data Cloud berhasil dimuat ulang!',
-          )
-        } else {
-          const restore = await restoreLocalSafetyBackup(backup, { adapter })
-          setFeedback(
-            'error',
-            `${pullRes.message || 'Gagal memuat ulang data Cloud.'} ${
-              restore.restored ? 'Data lokal Anda dikembalikan.' : ''
-            }`.trim(),
-          )
-        }
-      } catch (pullErr) {
-        const restore = await restoreLocalSafetyBackup(backup, { adapter })
-        setFeedback(
-          'error',
-          `Gagal memuat ulang data Cloud: ${pullErr?.message || pullErr}. ${
-            restore.restored ? 'Data lokal Anda dikembalikan.' : ''
-          }`.trim(),
-        )
-      }
-    }
-  } catch (err) {
-    const restore = await restoreLocalSafetyBackup(backup, { adapter })
-    setFeedback(
-      'error',
-      `Gagal menghapus data cache: ${err?.message || err}. ${
-        restore.restored ? 'Data lokal Anda dikembalikan.' : ''
-      }`.trim(),
-    )
-  } finally {
-    isClearingCache.value = false
-  }
-}
-
-function handleCloudLocked() {
-  lockedFeature.value = { title: 'Backup Cloud' }
-}
-
 const lockedFeatureMessage = computed(() => {
   const label = lockedFeature.value?.title ?? 'Fitur ini'
   if (!cloudStore.isAuthenticated) {
@@ -500,21 +419,6 @@ function handleSyncSelect() {
     return
   }
   router.push({ name: 'sync' })
-}
-
-function getStoreContext() {
-  return {
-    businessStore,
-    taxStore,
-    receiptStore,
-    productStore,
-    customerStore,
-    expenseStore,
-    transactionStore,
-    cashStore,
-    cartStore,
-    shiftStore,
-  }
 }
 
 function setFeedback(type, message) {
@@ -607,94 +511,10 @@ async function handleTestPrint() {
     printerBusy.value = false
   }
 }
-
-async function handleBackup() {
-  try {
-    const payload = createBackupPayload(getStoreContext())
-    await saveOrShareJsonBackup(payload)
-    setFeedback('success', 'Backup berhasil dibuat.')
-  } catch (err) {
-    setFeedback('error', `Gagal membuat file backup: ${err?.message || err}`)
-  }
-}
-
-function handleRestoreClick() {
-  if (shiftStore.isOpen) {
-    setFeedback(
-      'error',
-      'Restore backup tidak dapat dilakukan saat shift aktif. Tutup shift terlebih dahulu.',
-    )
-    return
-  }
-
-  backupInputRef.value?.click()
-}
-
-async function handleRestoreFileChange(event) {
-  const input = event.target
-  const [file] = input.files ?? []
-
-  if (!file) {
-    input.value = ''
-    return
-  }
-
-  try {
-    const text = await file.text()
-    let payload
-
-    try {
-      payload = JSON.parse(text)
-    } catch {
-      setFeedback('error', 'File backup tidak valid.')
-      return
-    }
-
-    const validation = validateBackupPayload(payload)
-
-    if (!validation.valid) {
-      setFeedback('error', validation.error)
-      return
-    }
-
-    if (!window.confirm(RESTORE_CONFIRMATION_MESSAGE)) {
-      return
-    }
-
-    const restoreSafetyEngine = getActiveRestoreSafetyEngine()
-    if (!restoreSafetyEngine) {
-      setFeedback('error', 'Restore aman belum siap. Tutup dan buka kembali aplikasi.')
-      return
-    }
-
-    const result = await restoreSafetyEngine.restore({
-      payload,
-      mode: RESTORE_MODE.SAME_DEVICE,
-      confirmed: true,
-    })
-
-    if (!result.success) {
-      setFeedback('error', result.error || 'Restore backup dibatalkan oleh safety engine.')
-      return
-    }
-
-    setFeedback('success', 'Backup berhasil dipulihkan.')
-  } finally {
-    input.value = ''
-  }
-}
 </script>
 
 <template>
   <div class="mx-auto max-w-2xl space-y-4">
-    <input
-      ref="backupInputRef"
-      class="hidden"
-      type="file"
-      accept=".json,application/json"
-      @change="handleRestoreFileChange"
-    />
-
     <div class="flex items-center gap-3">
       <button
         type="button"
@@ -1457,83 +1277,29 @@ async function handleRestoreFileChange(event) {
           />
         </div>
       </SettingsSection>
-      <SettingsSection
-        section-id="data"
-        title="Backup & Data"
-        summary="Backup, pemulihan, dan cache"
-        icon="backup"
-        :open="activeSection === 'data'"
-        @toggle="toggleSection('data')"
+      <button
+        type="button"
+        data-testid="settings-menu-backup"
+        class="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-surface/60 active:bg-surface cursor-pointer"
+        @click="router.push({ name: 'backup-data' })"
       >
-        <!-- Backup data: local (free) vs cloud (premium) -->
-        <div class="space-y-5" data-testid="backup-card">
-          <LocalDataExportPanel
-            @feedback="({ type, message }) => setFeedback(type, message)"
-          />
-
-          <div
-            class="space-y-3 rounded-3xl border border-zinc-200 bg-surface/60 p-4 dark:border-slate-700/60 dark:bg-[#121726]"
-            data-testid="local-backup-section"
+        <span class="flex min-w-0 items-center gap-3">
+          <span
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface text-ink-secondary"
           >
-            <div class="flex items-center justify-between gap-3">
-              <div class="flex items-center gap-3">
-                <span
-                  class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary dark:bg-indigo-500/20 dark:text-indigo-300"
-                >
-                  <AppIcon name="backup" />
-                </span>
-                <div class="min-w-0">
-                  <h4 class="text-base font-semibold text-ink-primary">
-                    Backup &amp; Restore Sistem (.json)
-                  </h4>
-                  <p class="text-xs text-ink-secondary">
-                    Simpan file sistem untuk dipulihkan kembali saat ganti HP atau install ulang.
-                  </p>
-                </div>
-              </div>
-              <span
-                class="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
-              >
-                Gratis
-              </span>
-            </div>
-
-            <div class="flex flex-wrap gap-2">
-              <BaseButton data-testid="local-backup-now" @click="handleBackup">
-                Backup Data (.json)
-              </BaseButton>
-              <BaseButton
-                variant="secondary"
-                data-testid="settings-menu-restore"
-                @click="handleRestoreClick"
-              >
-                Restore Backup
-              </BaseButton>
-            </div>
-          </div>
-
-          <CloudBackupPanel @locked="handleCloudLocked" />
-        </div>
-
-        <div
-          class="mt-5 space-y-3 border-t border-zinc-200 pt-5 dark:border-slate-700/60"
-          data-testid="cache-settings-card"
-        >
-          <div>
-            <h4 class="text-sm font-semibold text-ink-primary">Cache Lokal</h4>
-            <p class="mt-1 text-xs leading-relaxed text-ink-secondary">
-              Bersihkan data produk, transaksi, dan riwayat pada perangkat ini.
-            </p>
-          </div>
-          <BaseButton
-            variant="danger"
-            data-testid="btn-clear-cache"
-            @click="showClearCacheConfirm = true"
-          >
-            Hapus Cache
-          </BaseButton>
-        </div>
-      </SettingsSection>
+            <AppIcon name="backup" />
+          </span>
+          <span class="min-w-0">
+            <span class="block truncate text-sm font-semibold text-ink-primary">
+              Backup &amp; Data
+            </span>
+            <span class="block truncate text-xs text-ink-secondary">
+              Export Excel/PDF, backup sistem, Cloud &amp; cache
+            </span>
+          </span>
+        </span>
+        <AppIcon name="chevron-right" class="h-4 w-4 shrink-0 text-ink-secondary" />
+      </button>
     </BaseCard>
 
     <p
@@ -1701,40 +1467,6 @@ async function handleRestoreFileChange(event) {
             variant="ghost"
             data-testid="settings-disconnect-cancel"
             @click="showDisconnectConfirm = false"
-          >
-            Batal
-          </BaseButton>
-        </div>
-      </div>
-    </BaseModal>
-
-    <BaseModal
-      :open="showClearCacheConfirm"
-      title="Hapus Data Cache"
-      @close="showClearCacheConfirm = false"
-    >
-      <div class="space-y-4" data-testid="clear-cache-modal">
-        <p class="text-sm text-ink-secondary">
-          Apakah Anda yakin ingin menghapus data cache lokal? Semua data menu produk, transaksi,
-          riwayat kas, dan shift yang tersimpan di perangkat ini akan dibersihkan.
-        </p>
-        <p class="text-xs text-amber-600 bg-amber-50 p-2.5 rounded-xl border border-amber-200">
-          Pastikan transaksi penting sudah disinkronkan ke Cloud atau dibackup sebelum menghapus
-          cache.
-        </p>
-        <div class="flex flex-wrap gap-2">
-          <BaseButton
-            variant="danger"
-            data-testid="btn-confirm-clear-cache"
-            :loading="isClearingCache"
-            @click="handleClearCache"
-          >
-            Hapus
-          </BaseButton>
-          <BaseButton
-            variant="ghost"
-            data-testid="btn-cancel-clear-cache"
-            @click="showClearCacheConfirm = false"
           >
             Batal
           </BaseButton>

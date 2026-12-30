@@ -31,6 +31,7 @@ import CloseShiftView from '../views/shift/CloseShiftView.vue'
 import OpenShiftView from '../views/shift/OpenShiftView.vue'
 import ShiftView from '../views/shift/ShiftView.vue'
 import SettingsView from '../views/settings/SettingsView.vue'
+import BackupDataView from '../views/settings/BackupDataView.vue'
 import SubscriptionView from '../views/subscription/SubscriptionView.vue'
 import MySubscriptionView from '../views/subscription/MySubscriptionView.vue'
 import PremiumCheckoutView from '../views/subscription/PremiumCheckoutView.vue'
@@ -254,6 +255,11 @@ const routes = [
         component: SettingsView,
       },
       {
+        path: 'settings/backup',
+        name: 'backup-data',
+        component: BackupDataView,
+      },
+      {
         path: 'subscription',
         name: 'subscription',
         component: SubscriptionView,
@@ -333,6 +339,7 @@ const businessRequiredRoutes = new Set([
   'transaction-receipt',
   'reports',
   'settings',
+  'backup-data',
   'sync',
   'subscription',
   'my-subscription',
@@ -370,6 +377,7 @@ const pinRequiredRoutes = new Set([
   'transaction-receipt',
   'reports',
   'settings',
+  'backup-data',
   'sync',
   'subscription',
   'my-subscription',
