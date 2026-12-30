@@ -6,11 +6,12 @@ import { formatCurrency } from '@/utils/formatters'
 
 const transactionStore = useTransactionStore()
 
-const activePeriod = ref('30d') // '7d' | '30d' | 'all'
+const activePeriod = ref('today') // 'today' | '7d' | '30d' | 'all'
 const selectedPaymentKey = ref(null)
 const selectedTopMenuIndex = ref(0)
 
 const PERIOD_OPTIONS = [
+  { id: 'today', label: 'Hari Ini' },
   { id: '7d', label: '7 Hari' },
   { id: '30d', label: '30 Hari' },
   { id: 'all', label: 'Semua' },
@@ -37,6 +38,8 @@ const PAYMENT_LABELS = {
   credit: 'Kartu Kredit',
   edc: 'EDC / Kartu',
   ewallet: 'E-Wallet',
+  unpaid: 'Belum Lunas',
+  tempo: 'Tempo / Kasbon',
 }
 
 function normalizePaymentLabel(raw) {
@@ -52,7 +55,7 @@ const filteredTransactions = computed(() => {
   const paidList = (transactionStore.items || []).filter(isPaidTransaction)
   if (activePeriod.value === 'all') return paidList
 
-  const days = activePeriod.value === '7d' ? 7 : 30
+  const days = activePeriod.value === 'today' ? 1 : activePeriod.value === '7d' ? 7 : 30
   const cutoff = new Date()
   cutoff.setHours(0, 0, 0, 0)
   cutoff.setDate(cutoff.getDate() - (days - 1))
@@ -225,7 +228,7 @@ function shortMenuLabel(name) {
           :key="period.id"
           type="button"
           :data-testid="`analytics-period-${period.id}`"
-          class="rounded-full px-2.5 py-1 transition whitespace-nowrap cursor-pointer"
+          class="rounded-full px-2.5 py-1 transition whitespace-nowrap cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
           :class="
             activePeriod === period.id
               ? 'bg-white text-primary shadow-xs font-semibold dark:bg-slate-900 dark:text-indigo-300'
