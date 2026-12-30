@@ -5,6 +5,7 @@ import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/base/AppIcon.vue'
 import BaseBadge from '@/components/base/BaseBadge.vue'
 import HomeSalesChart from '@/components/home/HomeSalesChart.vue'
+import HomeAnalyticsCharts from '@/components/home/HomeAnalyticsCharts.vue'
 import SyncLockedModal from '@/components/sync/SyncLockedModal.vue'
 import { usePageRefresh } from '@/composables/usePageRefresh'
 import { useSyncAccess } from '@/composables/useSyncAccess'
@@ -256,6 +257,9 @@ const laundryStatusSummaries = computed(() => {
 
       <!-- Grafik Penjualan (Minimalist Curve & Period Switcher) -->
       <HomeSalesChart />
+
+      <!-- Analitik Menu Terlaris & Metode Pembayaran -->
+      <HomeAnalyticsCharts />
 
       <!-- Minimalist Operational Menu Grid -->
       <section class="space-y-3 pt-1">
