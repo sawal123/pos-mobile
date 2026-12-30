@@ -40,10 +40,21 @@ const availablePaymentMethods = computed(() => {
   return [
     { id: 'cash', label: 'Tunai' },
     { id: 'qris', label: 'QRIS' },
-    { id: 'transfer', label: 'Transfer' },
-    { id: 'card', label: 'Kartu' },
+    { id: 'transfer', label: 'Transfer Bank' },
+    { id: 'card', label: 'Kartu Debit' },
   ]
 })
+
+function paymentMethodIconType(method) {
+  const key = `${method?.id || ''} ${method?.label || ''}`.toLowerCase()
+  if (key.includes('cash') || key.includes('tunai')) return 'cash'
+  if (key.includes('qris') || key.includes('qr')) return 'qris'
+  if (key.includes('transfer') || key.includes('bank')) return 'bank'
+  if (key.includes('card') || key.includes('kartu') || key.includes('debit') || key.includes('credit') || key.includes('kredit')) {
+    return 'card'
+  }
+  return 'wallet'
+}
 
 const copied = ref(false)
 const feedbackToast = ref('')
@@ -1183,98 +1194,215 @@ async function copyInvoiceNumber() {
       class="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] backdrop-blur-xs sm:items-center"
       data-testid="edit-payment-modal"
     >
-      <div class="max-h-[90vh] w-full max-w-md flex flex-col overflow-hidden rounded-3xl bg-white shadow-2xl dark:bg-slate-900">
+      <div class="flex max-h-[92vh] w-full max-w-[440px] flex-col overflow-hidden rounded-3xl border border-zinc-200/80 bg-white shadow-2xl dark:border-slate-700/80 dark:bg-slate-900">
         <!-- Header -->
-        <div class="flex items-center justify-between border-b border-zinc-100 p-4 dark:border-slate-800">
-          <div>
-            <h3 class="text-base font-bold text-ink-primary dark:text-white">Edit Status & Pembayaran</h3>
-            <p class="font-mono text-xs text-ink-secondary">{{ displayInvoiceNumber }}</p>
+        <div class="flex items-start justify-between gap-3 border-b border-zinc-200/70 px-6 py-5 dark:border-slate-800">
+          <div class="min-w-0">
+            <h3 class="text-[19px] font-bold tracking-tight text-ink-primary dark:text-white">
+              Edit Status & Pembayaran
+            </h3>
+            <p class="mt-1 truncate font-mono text-xs text-ink-secondary dark:text-slate-400">
+              {{ displayInvoiceNumber }}
+            </p>
           </div>
           <button
             type="button"
-            class="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-slate-800 cursor-pointer"
+            aria-label="Tutup"
+            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-slate-800 dark:hover:text-zinc-200 cursor-pointer"
             @click="showEditPaymentModal = false"
           >
-            ✕
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6L6 18M6 6l12 12" />
+            </svg>
           </button>
         </div>
 
         <!-- Body -->
-        <div class="flex-1 overflow-y-auto p-4 space-y-4">
+        <div class="flex-1 overflow-y-auto px-6 py-5 space-y-5">
           <!-- 1. Status Pesanan -->
           <div class="space-y-2">
-            <label class="text-xs font-bold uppercase tracking-wider text-ink-secondary">Status Pesanan</label>
-            <div class="grid grid-cols-3 gap-2">
+            <label class="block text-[13px] font-semibold text-zinc-700 dark:text-slate-300">
+              Status Pesanan
+            </label>
+            <div class="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#F4F3FB] p-1.5 dark:bg-slate-800/80">
               <button
                 v-for="s in ['Proses', 'Siap', 'Batal']"
                 :key="s"
                 type="button"
-                class="rounded-xl border p-2 text-center text-xs font-bold transition cursor-pointer"
+                class="flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-[13px] font-semibold transition cursor-pointer"
                 :class="
                   editOrderStatus === s
                     ? s === 'Proses'
-                      ? 'border-sky-500 bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
+                      ? 'bg-white text-sky-700 shadow-xs ring-1 ring-black/5 dark:bg-slate-900 dark:text-sky-400 dark:ring-white/10'
                       : s === 'Siap'
-                        ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                        : 'border-rose-500 bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                    : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-slate-700 dark:text-slate-300'
+                        ? 'bg-white text-emerald-700 shadow-xs ring-1 ring-black/5 dark:bg-slate-900 dark:text-emerald-400 dark:ring-white/10'
+                        : 'bg-white text-rose-600 shadow-xs ring-1 ring-black/5 dark:bg-slate-900 dark:text-rose-400 dark:ring-white/10'
+                    : 'text-zinc-600 hover:text-zinc-900 dark:text-slate-400 dark:hover:text-slate-200'
                 "
                 :data-testid="`btn-select-order-status-${s.toLowerCase()}`"
                 @click="editOrderStatus = s"
               >
-                {{ s }}
+                <span
+                  v-if="editOrderStatus === s"
+                  class="h-2 w-2 shrink-0 rounded-full"
+                  :class="
+                    s === 'Proses'
+                      ? 'bg-sky-500'
+                      : s === 'Siap'
+                        ? 'bg-emerald-600'
+                        : 'bg-rose-500'
+                  "
+                />
+                <span>{{ s }}</span>
               </button>
             </div>
           </div>
 
           <!-- 2. Status Pembayaran -->
           <div class="space-y-2">
-            <label class="text-xs font-bold uppercase tracking-wider text-ink-secondary">Status Pembayaran</label>
-            <div class="grid grid-cols-3 gap-2">
+            <label class="block text-[13px] font-semibold text-zinc-700 dark:text-slate-300">
+              Status Pembayaran
+            </label>
+            <div class="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#F4F3FB] p-1.5 dark:bg-slate-800/80">
               <button
                 v-for="ps in [
-                  { id: 'paid', label: 'Lunas', color: 'emerald' },
-                  { id: 'unpaid', label: 'Belum Lunas', color: 'amber' },
-                  { id: 'refund', label: 'Refund', color: 'purple' },
+                  { id: 'paid', label: 'Lunas' },
+                  { id: 'unpaid', label: 'Belum Lunas' },
+                  { id: 'refund', label: 'Refund' },
                 ]"
                 :key="ps.id"
                 type="button"
-                class="rounded-xl border p-2 text-center text-xs font-bold transition cursor-pointer"
+                class="flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-[13px] font-semibold transition cursor-pointer"
                 :class="
                   editPaymentStatus === ps.id
                     ? ps.id === 'paid'
-                      ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                      ? 'bg-white text-emerald-700 shadow-xs ring-1 ring-black/5 dark:bg-slate-900 dark:text-emerald-400 dark:ring-white/10'
                       : ps.id === 'unpaid'
-                        ? 'border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                        : 'border-purple-500 bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300'
-                    : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-slate-700 dark:text-slate-300'
+                        ? 'bg-white text-amber-700 shadow-xs ring-1 ring-black/5 dark:bg-slate-900 dark:text-amber-400 dark:ring-white/10'
+                        : 'bg-white text-rose-600 shadow-xs ring-1 ring-black/5 dark:bg-slate-900 dark:text-rose-400 dark:ring-white/10'
+                    : 'text-zinc-600 hover:text-zinc-900 dark:text-slate-400 dark:hover:text-slate-200'
                 "
                 :data-testid="`btn-select-payment-status-${ps.id}`"
                 @click="editPaymentStatus = ps.id"
               >
-                {{ ps.label }}
+                <span
+                  v-if="editPaymentStatus === ps.id"
+                  class="h-2 w-2 shrink-0 rounded-full"
+                  :class="
+                    ps.id === 'paid'
+                      ? 'bg-emerald-600'
+                      : ps.id === 'unpaid'
+                        ? 'bg-amber-500'
+                        : 'bg-rose-500'
+                  "
+                />
+                <span class="truncate">{{ ps.label }}</span>
               </button>
             </div>
           </div>
 
           <!-- 3. Metode Pembayaran -->
           <div v-if="editPaymentStatus !== 'refund'" class="space-y-2">
-            <label class="text-xs font-bold uppercase tracking-wider text-ink-secondary">Metode Pembayaran</label>
-            <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <label class="block text-[13px] font-semibold text-zinc-700 dark:text-slate-300">
+              Metode Pembayaran
+            </label>
+            <div class="grid grid-cols-2 gap-2.5">
               <button
                 v-for="m in availablePaymentMethods"
                 :key="m.id"
                 type="button"
-                class="rounded-xl border p-2 text-center text-xs font-bold transition cursor-pointer"
+                class="flex items-center gap-2.5 rounded-2xl border px-3.5 py-3 text-left text-[13px] font-semibold transition cursor-pointer"
                 :class="
                   editPaymentMethod === m.id
-                    ? 'border-primary bg-primary/10 text-primary dark:border-indigo-500 dark:bg-indigo-500/20 dark:text-indigo-300'
-                    : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-slate-700 dark:text-slate-300'
+                    ? 'border-primary bg-[#F5F4FF] text-primary shadow-2xs dark:border-indigo-500 dark:bg-indigo-500/15 dark:text-indigo-300'
+                    : 'border-zinc-200/90 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50/70 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-200 dark:hover:bg-slate-800'
                 "
                 :data-testid="`btn-select-payment-method-${m.id}`"
                 @click="editPaymentMethod = m.id"
               >
-                {{ m.label }}
+                <!-- Cash / Banknote icon -->
+                <svg
+                  v-if="paymentMethodIconType(m) === 'cash'"
+                  class="h-4.5 w-4.5 shrink-0"
+                  :class="editPaymentMethod === m.id ? 'text-primary dark:text-indigo-300' : 'text-zinc-500 dark:text-slate-400'"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="2" y="6" width="20" height="12" rx="2" />
+                  <circle cx="12" cy="12" r="2.5" />
+                  <path d="M6 12h.01M18 12h.01" />
+                </svg>
+                <!-- QRIS icon -->
+                <svg
+                  v-else-if="paymentMethodIconType(m) === 'qris'"
+                  class="h-4.5 w-4.5 shrink-0"
+                  :class="editPaymentMethod === m.id ? 'text-primary dark:text-indigo-300' : 'text-zinc-500 dark:text-slate-400'"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="3" y="3" width="7" height="7" rx="1" />
+                  <rect x="14" y="3" width="7" height="7" rx="1" />
+                  <rect x="3" y="14" width="7" height="7" rx="1" />
+                  <path d="M14 14h3v3h-3zM20 14v3h-1M14 20h3M20 20h.01" />
+                </svg>
+                <!-- Bank Transfer icon -->
+                <svg
+                  v-else-if="paymentMethodIconType(m) === 'bank'"
+                  class="h-4.5 w-4.5 shrink-0"
+                  :class="editPaymentMethod === m.id ? 'text-primary dark:text-indigo-300' : 'text-zinc-500 dark:text-slate-400'"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 10h18M5 10v8M10 10v8M14 10v8M19 10v8M2 20h20M12 3l9 5H3l9-5z" />
+                </svg>
+                <!-- Card / Debit icon -->
+                <svg
+                  v-else-if="paymentMethodIconType(m) === 'card'"
+                  class="h-4.5 w-4.5 shrink-0"
+                  :class="editPaymentMethod === m.id ? 'text-primary dark:text-indigo-300' : 'text-zinc-500 dark:text-slate-400'"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="2" y="5" width="20" height="14" rx="2" />
+                  <path d="M2 10h20M6 15h4" />
+                </svg>
+                <!-- Fallback Wallet icon -->
+                <svg
+                  v-else
+                  class="h-4.5 w-4.5 shrink-0"
+                  :class="editPaymentMethod === m.id ? 'text-primary dark:text-indigo-300' : 'text-zinc-500 dark:text-slate-400'"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M20 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z" />
+                  <path d="M16 14h.01" />
+                </svg>
+                <span class="truncate">{{ m.label }}</span>
               </button>
             </div>
           </div>
@@ -1282,48 +1410,63 @@ async function copyInvoiceNumber() {
           <!-- 4. Uang Diterima & Kembalian jika Tunai -->
           <div
             v-if="editPaymentStatus === 'paid' && isEditPaymentCash"
-            class="space-y-2 rounded-2xl bg-zinc-50 p-3 border border-zinc-100 dark:bg-slate-800/50 dark:border-slate-700"
+            class="space-y-3 rounded-2xl bg-[#F5F4FB] p-4 dark:bg-slate-800/70"
           >
-            <div class="flex items-center justify-between text-xs text-ink-secondary">
-              <span>Total Tagihan:</span>
-              <span class="font-bold text-primary dark:text-indigo-400">{{ formatCurrency(transaction.total) }}</span>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[13px] font-medium text-zinc-600 dark:text-slate-400">Total Tagihan</span>
+              <span class="text-base font-bold tabular-nums text-primary dark:text-indigo-400">
+                {{ formatCurrency(transaction.total) }}
+              </span>
             </div>
 
-            <BaseInput
-              v-model="editCashReceived"
-              label="Uang Diterima"
-              type="number"
-              placeholder="Nominal uang tunai"
-            />
+            <div class="space-y-1.5">
+              <label
+                for="edit-cash-received-input"
+                class="block text-xs font-semibold text-ink-primary dark:text-slate-200"
+              >
+                Uang Diterima
+              </label>
+              <div class="flex items-center gap-2 rounded-xl border border-zinc-200/90 bg-white px-3.5 py-2.5 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 dark:border-slate-700 dark:bg-slate-900">
+                <span class="text-sm font-semibold text-zinc-500 dark:text-slate-400">Rp</span>
+                <input
+                  id="edit-cash-received-input"
+                  v-model="editCashReceived"
+                  type="number"
+                  inputmode="numeric"
+                  placeholder="0"
+                  class="w-full bg-transparent text-[15px] font-bold tabular-nums text-ink-primary outline-none placeholder:font-normal placeholder:text-zinc-400 dark:text-white"
+                />
+              </div>
+            </div>
 
             <div class="grid grid-cols-3 gap-2">
               <button
                 type="button"
-                class="rounded-xl border border-zinc-200/90 bg-white py-1.5 text-xs font-bold text-zinc-700 shadow-2xs transition hover:bg-zinc-50 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-zinc-200"
+                class="rounded-xl border border-zinc-200/90 bg-white py-2 text-xs font-semibold text-ink-primary shadow-2xs transition hover:border-primary/40 hover:text-primary active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-zinc-200"
                 @click="editCashReceived = String(transaction.total)"
               >
                 Uang Pas
               </button>
               <button
                 type="button"
-                class="rounded-xl border border-zinc-200/90 bg-white py-1.5 text-xs font-bold text-zinc-700 shadow-2xs transition hover:bg-zinc-50 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-zinc-200"
+                class="rounded-xl border border-zinc-200/90 bg-white py-2 text-xs font-semibold text-ink-primary shadow-2xs transition hover:border-primary/40 hover:text-primary active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-zinc-200"
                 @click="editCashReceived = '50000'"
               >
                 Rp 50.000
               </button>
               <button
                 type="button"
-                class="rounded-xl border border-zinc-200/90 bg-white py-1.5 text-xs font-bold text-zinc-700 shadow-2xs transition hover:bg-zinc-50 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-zinc-200"
+                class="rounded-xl border border-zinc-200/90 bg-white py-2 text-xs font-semibold text-ink-primary shadow-2xs transition hover:border-primary/40 hover:text-primary active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-zinc-200"
                 @click="editCashReceived = '100000'"
               >
                 Rp 100.000
               </button>
             </div>
 
-            <div class="flex items-center justify-between border-t border-zinc-200/80 pt-2 text-xs">
-              <span class="text-ink-secondary font-medium">Kembalian:</span>
+            <div class="flex items-center justify-between border-t border-zinc-200/70 pt-3 dark:border-slate-700/80">
+              <span class="text-[13px] font-medium text-zinc-600 dark:text-slate-400">Kembalian</span>
               <span
-                class="font-bold font-mono"
+                class="text-base font-bold tabular-nums"
                 :class="editCalculatedChange < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'"
               >
                 {{ formatCurrency(editCalculatedChange) }}
@@ -1337,27 +1480,25 @@ async function copyInvoiceNumber() {
         </div>
 
         <!-- Footer -->
-        <div class="flex items-center gap-3 border-t border-zinc-100 p-4 bg-zinc-50/50 dark:border-slate-800 dark:bg-slate-900/50">
-          <BaseButton
-            variant="secondary"
-            size="md"
-            class="w-24 shrink-0 rounded-2xl h-11 text-xs font-semibold cursor-pointer"
+        <div class="flex items-center gap-3 border-t border-zinc-200/70 bg-white px-6 py-4 dark:border-slate-800 dark:bg-slate-900">
+          <button
+            type="button"
+            class="h-11 shrink-0 rounded-xl border border-zinc-200/90 bg-[#F4F3FB] px-5 text-sm font-semibold text-ink-primary transition hover:bg-zinc-200/60 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-zinc-200 dark:hover:bg-slate-700"
             @click="showEditPaymentModal = false"
           >
             Batal
-          </BaseButton>
-          <BaseButton
-            variant="primary"
-            size="md"
-            class="flex-1 rounded-2xl h-11 text-xs sm:text-sm font-bold shadow-md shadow-primary/25 whitespace-nowrap inline-flex items-center justify-center gap-2 cursor-pointer"
+          </button>
+          <button
+            type="button"
+            class="inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-primary px-5 text-sm font-bold text-white shadow-sm shadow-primary/25 transition hover:bg-primary-hover active:scale-95 cursor-pointer"
             data-testid="btn-save-edited-payment"
             @click="saveEditedPayment"
           >
-            <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
               <polyline points="20 6 9 17 4 12" />
             </svg>
             <span>Simpan Perubahan</span>
-          </BaseButton>
+          </button>
         </div>
       </div>
     </div>
