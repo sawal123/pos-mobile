@@ -1260,10 +1260,11 @@ function handleBack() {
           </div>
           <span class="relative inline-flex shrink-0 items-center">
             <input
-              v-model="autoSyncDraft"
+              :checked="autoSyncDraft"
               data-testid="auto-sync-switch"
               type="checkbox"
               role="switch"
+              :aria-checked="autoSyncDraft"
               class="peer sr-only"
               @change="handleToggleAutoSync"
             />
