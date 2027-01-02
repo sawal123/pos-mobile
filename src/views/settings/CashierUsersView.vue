@@ -345,12 +345,10 @@ onMounted(() => {
         <button
           type="button"
           aria-label="Kembali ke Pengaturan"
-          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-200/90 bg-white text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-zinc-200"
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-zinc-200/90 bg-white text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-zinc-200"
           @click="router.push({ name: 'settings' })"
         >
-          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m6-7-7 7 7 7" />
-          </svg>
+          <AppIcon name="chevron-left" class="h-5 w-5" />
         </button>
         <div class="min-w-0 flex-1">
           <h1 class="truncate text-xl font-bold tracking-tight text-ink-primary">Pengguna &amp; Kasir</h1>

@@ -332,7 +332,7 @@ function copyReportReceipt() {
       <div class="flex items-center gap-3 min-w-0">
         <button
           type="button"
-          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-200/90 bg-white text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-zinc-200/90 bg-white text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           aria-label="Kembali ke Home"
           @click="router.push('/home')"
         >

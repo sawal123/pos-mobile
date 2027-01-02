@@ -30,6 +30,8 @@ Mengadopsi prinsip dari [`miqdadbadjuber/anti-slop`](https://github.com/miqdadba
 Target utama aplikasi ini adalah perangkat kasir Android, mulai dari smartphone berlayar sempit (360×800) hingga tablet/POS terminal.
 
 ### A. Aturan Header Halaman & Navigasi `< Kembali`
+* **Aturan Tombol Back (Wajib Rounded Square, Dilarang Circle):**
+  - Setiap tombol **Back / Kembali** wajib berbentuk kotak dengan sudut membulat (`rounded-xl` atau `rounded-2xl`, ukuran `h-10 w-10`), dengan ikon `chevron-left` (`<`) terpusat. **Dilarang keras** menggunakan `rounded-full` untuk tombol back.
 * **Larangan Keras:** Dilarang meletakkan tombol `< Kembali` + Judul Halaman sebaris (*same horizontal flex row*) dengan kumpulan tombol aksi (*multiple action pills*) menggunakan `shrink-0` tanpa pembungkus responsif!
 * **Standar:**
   ```vue
