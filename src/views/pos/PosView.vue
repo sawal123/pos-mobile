@@ -689,7 +689,7 @@ async function handleCheckout(options = {}) {
             data-testid="pos-price-tier-bar"
             role="group"
             aria-label="Pilih Channel Harga"
-            class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar"
+            class="-mx-1 flex items-center gap-2 overflow-x-auto px-1 py-1 no-scrollbar"
           >
             <button
               type="button"
@@ -723,7 +723,7 @@ async function handleCheckout(options = {}) {
             </button>
           </div>
 
-          <div class="flex gap-2 overflow-x-auto pb-1 sm:gap-3">
+          <div class="-mx-1 flex gap-2 overflow-x-auto px-1 py-1 no-scrollbar sm:gap-3">
             <CategoryPill
               v-for="category in filterCategories"
               :key="category"
