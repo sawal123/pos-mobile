@@ -86,6 +86,10 @@ const resolvedCustomer = computed(() =>
 
 const displayCustomerName = computed(() => resolvedCustomer.value.name)
 const displayCustomerPhone = computed(() => resolvedCustomer.value.displayPhone)
+const channelName = computed(() => {
+  const raw = transaction.value?.priceTierName ?? transaction.value?.price_tier_name
+  return typeof raw === 'string' && raw.trim() ? raw.trim() : null
+})
 
 const displayInvoiceNumber = computed(() => {
   if (!transaction.value) return ''
@@ -616,6 +620,13 @@ async function copyInvoiceNumber() {
               <span class="font-mono text-xs font-semibold uppercase tracking-wider text-primary break-all">
                 {{ displayInvoiceNumber }}
               </span>
+              <BaseBadge
+                v-if="channelName"
+                variant="purple"
+                data-testid="transaction-detail-channel-badge"
+              >
+                {{ channelName }}
+              </BaseBadge>
               <button
                 type="button"
                 class="inline-flex items-center gap-1 rounded-md bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500 hover:bg-zinc-200 transition"

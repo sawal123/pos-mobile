@@ -26,6 +26,7 @@ import { useSyncPullStore } from '@/stores/syncPullStore'
 import { useSyncPushStore } from '@/stores/syncPushStore'
 import { useTransactionStore } from '@/stores/transactionStore'
 import { useVariantStore } from '@/stores/variantStore'
+import { usePriceTierStore } from '@/stores/priceTierStore'
 import { triggerFlyToCart } from '@/utils/flyToCart'
 
 const productStore = useProductStore()
@@ -36,6 +37,7 @@ const syncPullStore = useSyncPullStore()
 const syncPushStore = useSyncPushStore()
 const transactionStore = useTransactionStore()
 const variantStore = useVariantStore()
+const priceTierStore = usePriceTierStore()
 const route = useRoute()
 const router = useRouter()
 const { isRetail, scanContext } = useRetailProductCodes()
@@ -241,7 +243,29 @@ watch(
 
 const { filterCategories, filteredProducts, searchQuery, selectedCategory } =
   storeToRefs(productStore)
-const { items, subtotal, tax, total } = storeToRefs(cartStore)
+const { items, subtotal, tax, total, selectedPriceTier, selectedPriceTierSyncId, selectedPriceTierName } =
+  storeToRefs(cartStore)
+const { activeTiers, hasActiveTiers } = storeToRefs(priceTierStore)
+
+function handleSelectPriceTier(tier = null) {
+  cartStore.setPriceTier(tier, productStore.products)
+}
+
+watch(
+  activeTiers,
+  (tiers) => {
+    if (!selectedPriceTierSyncId.value) return
+    const stillActive = tiers.find(
+      (t) => String(t.syncId ?? t.id).toLowerCase() === String(selectedPriceTierSyncId.value).toLowerCase(),
+    )
+    if (!stillActive) {
+      cartStore.setPriceTier(null, productStore.products)
+    } else if (stillActive.name !== selectedPriceTierName.value) {
+      cartStore.setPriceTier(stillActive, productStore.products)
+    }
+  },
+  { deep: true },
+)
 
 const totalQty = computed(() => {
   const sum = items.value.reduce((acc, item) => acc + (Number(item.qty) || 0), 0)
@@ -659,6 +683,46 @@ async function handleCheckout(options = {}) {
             </div>
           </div>
 
+          <!-- Price Tier / Sales Channel Selector (hidden when no active tiers) -->
+          <div
+            v-if="hasActiveTiers"
+            data-testid="pos-price-tier-bar"
+            role="group"
+            aria-label="Pilih Channel Harga"
+            class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar"
+          >
+            <button
+              type="button"
+              data-testid="price-tier-pill-outlet"
+              :aria-pressed="!selectedPriceTierSyncId"
+              class="min-h-10 shrink-0 rounded-2xl border px-3.5 py-2 text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              :class="
+                !selectedPriceTierSyncId
+                  ? 'border-primary bg-primary text-white shadow-xs'
+                  : 'border-zinc-200 bg-white text-ink-secondary hover:border-primary/40 hover:text-ink-primary dark:border-slate-700 dark:bg-[#171C2B] dark:text-slate-300'
+              "
+              @click="handleSelectPriceTier(null)"
+            >
+              Outlet
+            </button>
+            <button
+              v-for="tier in activeTiers"
+              :key="tier.syncId"
+              type="button"
+              :data-testid="`price-tier-pill-${tier.syncId}`"
+              :aria-pressed="selectedPriceTierSyncId === tier.syncId"
+              class="min-h-10 shrink-0 rounded-2xl border px-3.5 py-2 text-xs font-semibold transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              :class="
+                selectedPriceTierSyncId === tier.syncId
+                  ? 'border-primary bg-primary text-white shadow-xs'
+                  : 'border-zinc-200 bg-white text-ink-secondary hover:border-primary/40 hover:text-ink-primary dark:border-slate-700 dark:bg-[#171C2B] dark:text-slate-300'
+              "
+              @click="handleSelectPriceTier(tier)"
+            >
+              {{ tier.name }}
+            </button>
+          </div>
+
           <div class="flex gap-2 overflow-x-auto pb-1 sm:gap-3">
             <CategoryPill
               v-for="category in filterCategories"
@@ -681,6 +745,7 @@ async function handleCheckout(options = {}) {
               :key="product.id"
               :product="product"
               :in-cart="inCartProductIds.has(String(product.id))"
+              :active-tier="selectedPriceTier"
               @add="handleProductAdd"
             />
           </div>
@@ -723,7 +788,16 @@ async function handleCheckout(options = {}) {
         <BaseCard class="shrink-0 space-y-4 border border-zinc-200/70 bg-white/95 shadow-sm">
           <div class="flex items-center justify-between border-b border-zinc-100 pb-3">
             <div>
-              <h2 class="text-base font-bold text-ink-primary">Keranjang</h2>
+              <div class="flex items-center gap-2">
+                <h2 class="text-base font-bold text-ink-primary">Keranjang</h2>
+                <span
+                  v-if="selectedPriceTierName"
+                  data-testid="desktop-cart-channel-badge"
+                  class="rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 border border-indigo-200/80 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800"
+                >
+                  {{ selectedPriceTierName }}
+                </span>
+              </div>
               <p class="text-xs text-ink-secondary">Daftar item pesanan</p>
             </div>
             <span
@@ -836,6 +910,7 @@ async function handleCheckout(options = {}) {
       :open="showVariantSheet"
       :product="selectedVariantProduct"
       :variant-groups="activeVariantGroupsForProduct"
+      :active-tier="selectedPriceTier"
       @close="closeVariantSheet"
       @confirm="handleVariantConfirm"
     />

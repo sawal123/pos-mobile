@@ -1,5 +1,5 @@
 export const DB_NAME = 'pos_mobile'
-export const DB_VERSION = 9
+export const DB_VERSION = 10
 
 export const APP_META_KEYS = {
   initialized: 'data_initialized',
@@ -17,6 +17,7 @@ export const APP_STATE_KEYS = {
   variantGroups: 'variant_groups_state',
   paymentMethods: 'payment_methods_state',
   ingredients: 'ingredients_state',
+  priceTiers: 'price_tiers_state',
 }
 
 export const RESERVED_CATEGORY = 'Semua'
@@ -218,5 +219,29 @@ export const MIGRATIONS = {
     updated_at TEXT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_payment_methods_code ON payment_methods(code);
+  `,
+  10: `
+  CREATE TABLE IF NOT EXISTS price_tiers (
+    sync_id TEXT PRIMARY KEY NOT NULL,
+    sync_version INTEGER NOT NULL DEFAULT 1,
+    name TEXT NOT NULL,
+    code TEXT NULL,
+    markup_type TEXT NOT NULL DEFAULT 'none',
+    markup_value REAL NOT NULL DEFAULT 0,
+    rounding_unit INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'active'
+  );
+  CREATE INDEX IF NOT EXISTS idx_price_tiers_status ON price_tiers(status);
+  CREATE TABLE IF NOT EXISTS product_price_tiers (
+    product_sync_id TEXT NOT NULL,
+    price_tier_sync_id TEXT NOT NULL,
+    price INTEGER NOT NULL,
+    is_override INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (product_sync_id, price_tier_sync_id)
+  );
+  ALTER TABLE sales ADD COLUMN price_tier_sync_id TEXT NULL;
+  ALTER TABLE sales ADD COLUMN price_tier_name TEXT NULL;
   `,
 }

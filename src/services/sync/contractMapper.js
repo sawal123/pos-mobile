@@ -95,6 +95,7 @@ export async function mapOutboxEntries(
     stock_movements: [],
     promos: [],
     variant_groups: [],
+    price_tiers: [],
     deletions: [],
   }
 
@@ -120,6 +121,7 @@ export async function mapOutboxEntries(
         [SYNC_ENTITY_TYPES.EXPENSE]: 'expenses',
         [SYNC_ENTITY_TYPES.PROMO]: 'promos',
         [SYNC_ENTITY_TYPES.VARIANT_GROUP]: 'variant_groups',
+        [SYNC_ENTITY_TYPES.PRICE_TIER]: 'price_tiers',
       }
 
       const tombstoneTarget = tombstoneEntities[entityType]
@@ -380,6 +382,30 @@ export async function mapOutboxEntries(
         productChange.variant_group_sync_ids = variantGroupSyncIds
       } else if (payload.variantGroupIds !== undefined || payload.variant_group_ids !== undefined) {
         productChange.variant_group_sync_ids = []
+      }
+      const rawTierPrices = Array.isArray(payload.tierPrices)
+        ? payload.tierPrices
+        : (Array.isArray(payload.tier_prices) ? payload.tier_prices : null)
+      if (rawTierPrices && rawTierPrices.length > 0) {
+        const mappedTierPrices = []
+        for (const tp of rawTierPrices) {
+          const tierId = tp?.priceTierSyncId ?? tp?.price_tier_sync_id
+          if (!tierId || !isUuid(tierId)) continue
+          if (tp.price === null) {
+            mappedTierPrices.push({
+              price_tier_sync_id: tierId.toLowerCase(),
+              price: null,
+            })
+          } else if (typeof tp.price === 'number' && Number.isFinite(tp.price) && tp.price >= 0) {
+            mappedTierPrices.push({
+              price_tier_sync_id: tierId.toLowerCase(),
+              price: Math.round(tp.price),
+            })
+          }
+        }
+        if (mappedTierPrices.length > 0) {
+          productChange.tier_prices = mappedTierPrices
+        }
       }
       const prodBaseVer = extractServerSyncVersion(serverVersions, 'products', syncId)
       if (prodBaseVer !== undefined) {
@@ -775,10 +801,23 @@ export async function mapOutboxEntries(
             ? (payload.status === 'batal' ? 'cancelled' : payload.status)
             : null)
 
+      const rawPriceTierSyncId = payload.priceTierSyncId ?? payload.price_tier_sync_id ?? null
+      const resolvedPriceTierSyncId =
+        typeof rawPriceTierSyncId === 'string' && isUuid(rawPriceTierSyncId.trim())
+          ? rawPriceTierSyncId.trim().toLowerCase()
+          : null
+      const rawPriceTierName = payload.priceTierName ?? payload.price_tier_name ?? null
+      const resolvedPriceTierName =
+        resolvedPriceTierSyncId && isNonEmptyString(rawPriceTierName)
+          ? rawPriceTierName.trim()
+          : null
+
       const saleChange = {
         sync_id: saleSyncId,
         customer_sync_id: customerSyncId,
         shift_sync_id: null,
+        price_tier_sync_id: resolvedPriceTierSyncId,
+        price_tier_name: resolvedPriceTierName,
         transaction_number: transactionNumber,
         status,
         subtotal: payload.subtotal,
@@ -1337,6 +1376,65 @@ export async function mapOutboxEntries(
       }
 
       changes.variant_groups.push(groupChange)
+      mappedQueueIds.push(queueId)
+      continue
+    }
+
+    // ── 12b. Price Tier mapping
+    if (entityType === SYNC_ENTITY_TYPES.PRICE_TIER) {
+      const ptId = payload.syncId ?? payload.sync_id ?? payload.id ?? entityId
+      const syncId = isUuid(ptId)
+        ? ptId.toLowerCase()
+        : await activeRegistry.resolveSyncId(SYNC_ENTITY_TYPES.PRICE_TIER, ptId)
+      if (!isUuid(syncId)) {
+        blocked.push({
+          queueId,
+          entityType,
+          entityId,
+          operation,
+          code: 'INVALID_SYNC_ID',
+          message: 'Failed to resolve valid UUID for price tier',
+        })
+        continue
+      }
+
+      if (!isNonEmptyString(payload.name)) {
+        blocked.push({
+          queueId,
+          entityType,
+          entityId,
+          operation,
+          code: 'INVALID_PRICE_TIER_NAME',
+          message: 'Price tier name must be a non-empty string',
+        })
+        continue
+      }
+
+      const markupTypeRaw = String(payload.markupType ?? payload.markup_type ?? 'none').toLowerCase()
+      const markupType = ['none', 'percent', 'fixed'].includes(markupTypeRaw) ? markupTypeRaw : 'none'
+      const markupValue = Number(payload.markupValue ?? payload.markup_value ?? 0)
+      const roundingUnit = Number(payload.roundingUnit ?? payload.rounding_unit ?? 0)
+      const isActiveRaw = payload.isActive ?? payload.is_active
+      const isActive = isActiveRaw === undefined || isActiveRaw === null ? true : Boolean(isActiveRaw)
+
+      const tierChange = {
+        sync_id: syncId,
+        name: payload.name.trim(),
+        code: isNonEmptyString(payload.code) ? payload.code.trim() : null,
+        markup_type: markupType,
+        markup_value: Number.isFinite(markupValue) ? markupValue : 0,
+        rounding_unit: Number.isFinite(roundingUnit) ? Math.max(0, Math.round(roundingUnit)) : 0,
+        is_active: isActive,
+        sort_order: Number(payload.sortOrder ?? payload.sort_order ?? 0),
+        status: payload.status || 'active',
+      }
+
+      const ptBaseVer = extractServerSyncVersion(serverVersions, 'price_tiers', syncId)
+      if (ptBaseVer !== undefined) {
+        tierChange.base_sync_version = ptBaseVer
+      }
+
+      changes.price_tiers.push(tierChange)
       mappedQueueIds.push(queueId)
       continue
     }

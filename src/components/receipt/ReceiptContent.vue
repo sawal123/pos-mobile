@@ -131,6 +131,11 @@ const taxLabel = computed(() => {
     : 'Pajak'
 })
 
+const channelName = computed(() => {
+  const raw = props.transaction.priceTierName ?? props.transaction.price_tier_name
+  return typeof raw === 'string' && raw.trim() ? raw.trim() : null
+})
+
 const showCashSummary = computed(() => {
   const isCash = paymentMethodStore
     ? paymentMethodStore.isCashMethod(props.transaction.paymentMethod)
@@ -228,6 +233,16 @@ const showCashSummary = computed(() => {
           <span class="text-ink-secondary">Tanggal</span>
           <span class="text-right font-medium tabular-nums text-ink-primary">
             {{ formatDateTime(transaction.createdAt) }}
+          </span>
+        </div>
+        <div
+          v-if="channelName"
+          class="flex items-start justify-between gap-3"
+          data-testid="receipt-channel-name"
+        >
+          <span class="text-ink-secondary">Channel</span>
+          <span class="text-right font-semibold text-ink-primary">
+            {{ channelName }}
           </span>
         </div>
         <div

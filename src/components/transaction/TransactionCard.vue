@@ -154,6 +154,10 @@ const resolvedCustomer = computed(() => {
 
 const displayCustomerName = computed(() => resolvedCustomer.value.name)
 const displayCustomerPhone = computed(() => resolvedCustomer.value.displayPhone)
+const channelName = computed(() => {
+  const raw = props.transaction.priceTierName ?? props.transaction.price_tier_name
+  return typeof raw === 'string' && raw.trim() ? raw.trim() : null
+})
 </script>
 
 <template>
@@ -168,6 +172,13 @@ const displayCustomerPhone = computed(() => resolvedCustomer.value.displayPhone)
       </span>
 
       <div class="flex items-center gap-1.5 flex-wrap justify-end">
+        <BaseBadge
+          v-if="channelName"
+          variant="purple"
+          data-testid="transaction-channel-badge"
+        >
+          {{ channelName }}
+        </BaseBadge>
         <BaseBadge
           v-if="orderBadge"
           :variant="orderBadge.variant"

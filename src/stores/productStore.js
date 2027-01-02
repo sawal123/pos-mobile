@@ -13,6 +13,7 @@ import {
 } from '@/services/products/productCodeService'
 
 import { getBusinessTemplate } from '@/data/businessTemplates'
+import { normalizeTierPrices } from '@/utils/priceTierPricing'
 
 const DEFAULT_FILTER_CATEGORY = 'Semua'
 const DEFAULT_FILTER_CATEGORY_KEY = DEFAULT_FILTER_CATEGORY.toLowerCase()
@@ -68,6 +69,7 @@ function normalizeProduct(product) {
     imageData: typeof product.imageData === 'string' ? product.imageData : '',
     isSellable,
     isActive: product.isActive ?? true,
+    tierPrices: normalizeTierPrices(product.tierPrices ?? product.tier_prices),
   }
 }
 

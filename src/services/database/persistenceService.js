@@ -17,6 +17,7 @@ import { useVariantStore } from '@/stores/variantStore'
 import { useTableStore } from '@/stores/tableStore'
 import { usePaymentMethodStore } from '@/stores/paymentMethodStore'
 import { useIngredientStore } from '@/stores/ingredientStore'
+import { usePriceTierStore } from '@/stores/priceTierStore'
 
 import { DB_VERSION } from './schema'
 
@@ -45,6 +46,7 @@ function createPersistenceContexts(pinia) {
   const tableStore = useTableStore(pinia)
   const paymentMethodStore = usePaymentMethodStore(pinia)
   const ingredientStore = useIngredientStore(pinia)
+  const priceTierStore = usePriceTierStore(pinia)
 
   return [
     {
@@ -361,6 +363,28 @@ function createPersistenceContexts(pinia) {
       async save(adapter, snapshot) {
         if (typeof adapter.saveIngredients === 'function') {
           await adapter.saveIngredients(snapshot)
+        }
+      },
+    },
+    {
+      key: 'priceTiers',
+      store: priceTierStore,
+      initialState: cloneValue(priceTierStore.$state),
+      read() {
+        return {
+          tiers: cloneValue(priceTierStore.tiers),
+        }
+      },
+      async load(adapter) {
+        if (typeof adapter.loadPriceTiers === 'function') {
+          const tiers = await adapter.loadPriceTiers()
+          return { tiers }
+        }
+        return { tiers: [] }
+      },
+      async save(adapter, snapshot) {
+        if (typeof adapter.savePriceTiers === 'function') {
+          await adapter.savePriceTiers(snapshot.tiers)
         }
       },
     },

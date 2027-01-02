@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseSheet from '@/components/base/BaseSheet.vue'
 import { formatCurrency } from '@/utils/formatters'
+import { resolveProductPrice } from '@/utils/priceTierPricing'
 
 const props = defineProps({
   open: {
@@ -16,6 +17,10 @@ const props = defineProps({
   variantGroups: {
     type: Array,
     default: () => [],
+  },
+  activeTier: {
+    type: Object,
+    default: null,
   },
 })
 
@@ -141,14 +146,11 @@ const variantPriceAdjustment = computed(() => {
   )
 })
 
-const promoPriceVal = computed(() => {
-  const val = Number(props.product?.promoPrice ?? props.product?.promo_price)
-  return Number.isFinite(val) && val > 0 && val < Number(props.product?.price) ? val : null
-})
+const resolvedPricing = computed(() => resolveProductPrice(props.product, props.activeTier))
 
-const effectiveBasePrice = computed(() => {
-  return promoPriceVal.value ?? (Number(props.product?.price ?? props.product?.unitPrice) || 0)
-})
+const promoPriceVal = computed(() => resolvedPricing.value.promoPrice)
+
+const effectiveBasePrice = computed(() => resolvedPricing.value.effectivePrice)
 
 const totalPrice = computed(() => {
   return Math.max(0, effectiveBasePrice.value + variantPriceAdjustment.value)
@@ -197,7 +199,10 @@ function handleConfirm() {
             Harga Promo: <span class="font-bold text-rose-600">{{ formatCurrency(effectiveBasePrice) }}</span>
             <span class="line-through text-[11px] ml-1">{{ formatCurrency(product.price) }}</span>
           </p>
-          <p v-else class="text-xs text-ink-secondary">Harga Dasar: {{ formatCurrency(product.price) }}</p>
+          <p v-else-if="activeTier" class="text-xs text-ink-secondary">
+            Harga {{ activeTier.name }}: {{ formatCurrency(effectiveBasePrice) }}
+          </p>
+          <p v-else class="text-xs text-ink-secondary">Harga Dasar: {{ formatCurrency(effectiveBasePrice) }}</p>
         </div>
         <span class="text-sm font-semibold text-primary dark:text-indigo-400">
           {{ formatCurrency(totalPrice) }}

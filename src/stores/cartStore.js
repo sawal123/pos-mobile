@@ -2,8 +2,11 @@ import { defineStore } from 'pinia'
 import { useTaxStore } from '@/stores/taxStore'
 import { usePromoStore } from '@/stores/promoStore'
 import { useCustomerStore } from '@/stores/customerStore'
+import { usePriceTierStore } from '@/stores/priceTierStore'
+import { useProductStore } from '@/stores/productStore'
 import { normalizeCustomerPhone } from '@/utils/customerPhone'
 import { resolveTransactionCustomer } from '@/utils/customerDisplay'
+import { resolveProductPrice } from '@/utils/priceTierPricing'
 
 function itemPrice(item) {
   return Number(item.price ?? item.unitPrice) || 0
@@ -34,6 +37,8 @@ export const useCartStore = defineStore('cart', {
     customerId: null,
     customerName: '',
     tableNumber: '',
+    selectedPriceTierSyncId: null,
+    selectedPriceTierName: null,
     appliedPromo: null,
     manualDiscountType: 'fixed', // 'fixed' | 'percent'
     manualDiscountValue: 0,
@@ -43,6 +48,18 @@ export const useCartStore = defineStore('cart', {
   }),
   getters: {
     isEditingOrder: (state) => Boolean(state.editingTransactionId),
+    selectedPriceTier(state) {
+      if (!state.selectedPriceTierSyncId) return null
+      try {
+        const tier = usePriceTierStore().getTierBySyncId(state.selectedPriceTierSyncId)
+        if (tier && tier.status === 'active' && tier.isActive === true) {
+          return tier
+        }
+        return null
+      } catch {
+        return null
+      }
+    },
     customerPhoneMatch: (state) => useCustomerStore().lookupByPhone(state.customerPhone),
     selectedCustomer(state) {
       if (state.customerId === null) return this.customerPhoneMatch.customer
@@ -97,6 +114,56 @@ export const useCartStore = defineStore('cart', {
   actions: {
     setTableNumber(table) {
       this.tableNumber = String(table ?? '').trim()
+    },
+    setPriceTier(tier = null, products = null) {
+      const rawSyncId = tier?.syncId ?? tier?.sync_id ?? tier?.id ?? null
+      const nextSyncId = rawSyncId ? String(rawSyncId).trim().toLowerCase() : null
+      const nextName = nextSyncId && tier?.name ? String(tier.name).trim() : null
+
+      this.selectedPriceTierSyncId = nextSyncId
+      this.selectedPriceTierName = nextName
+
+      if (!this.items.length) return
+
+      let catalog = Array.isArray(products) ? products : null
+      if (!catalog) {
+        try {
+          catalog = useProductStore().products || []
+        } catch {
+          catalog = []
+        }
+      }
+
+      const activeTier = nextSyncId ? tier : null
+
+      for (const item of this.items) {
+        const rawProdId = item.productId ?? item.id
+        const baseProdId =
+          typeof rawProdId === 'string' && rawProdId.includes('::')
+            ? rawProdId.split('::')[0]
+            : rawProdId
+        const catalogProduct = catalog.find(
+          (p) => String(p.id) === String(baseProdId) || String(p.syncId ?? p.sync_id ?? '') === String(baseProdId),
+        )
+        const sourceProduct = catalogProduct || item
+        const { effectivePrice } = resolveProductPrice(sourceProduct, activeTier)
+
+        const options =
+          Array.isArray(item.selectedOptions) && item.selectedOptions.length > 0
+            ? item.selectedOptions
+            : Array.isArray(item.variantsSnapshot) && item.variantsSnapshot.length > 0
+              ? item.variantsSnapshot
+              : Array.isArray(item.variants_snapshot)
+                ? item.variants_snapshot
+                : []
+        const variantPriceAdj = options.reduce(
+          (sum, opt) => sum + (Number(opt.priceAdjustment ?? opt.price_adjustment) || 0),
+          0,
+        )
+        const nextPrice = Math.max(0, effectivePrice + variantPriceAdj)
+        item.price = nextPrice
+        item.unitPrice = nextPrice
+      }
     },
     setCustomerName(name) {
       this.customerName = String(name ?? '').trim()
@@ -192,10 +259,8 @@ export const useCartStore = defineStore('cart', {
         ingredient_quantity: Number(opt.ingredientQuantity ?? opt.ingredient_quantity ?? 0),
       }))
 
-      const promoPriceVal = Number(product.promoPrice ?? product.promo_price)
-      const hasPromo = Number.isFinite(promoPriceVal) && promoPriceVal > 0 && promoPriceVal < (Number(product.price ?? product.unitPrice) || 0)
-      const effectiveBasePrice = hasPromo ? promoPriceVal : (Number(product.price ?? product.unitPrice) || 0)
       const basePrice = Number(product.price ?? product.unitPrice) || 0
+      const { effectivePrice: effectiveBasePrice } = resolveProductPrice(product, this.selectedPriceTier)
       const baseCost = Number(product.cost) || 0
       const finalPrice = Math.max(0, effectiveBasePrice + variantPriceAdj)
       const finalCost = Math.max(0, baseCost + variantCostAdj)
@@ -204,6 +269,7 @@ export const useCartStore = defineStore('cart', {
         ...product,
         id: lineId,
         productId: product.id,
+        basePrice,
         price: finalPrice,
         unitPrice: finalPrice,
         costSnapshot: finalCost,
@@ -300,6 +366,9 @@ export const useCartStore = defineStore('cart', {
       })
 
       this.tableNumber = transaction.tableNumber || transaction.table_number || ''
+      const txTierId = transaction.priceTierSyncId ?? transaction.price_tier_sync_id ?? null
+      this.selectedPriceTierSyncId = txTierId ? String(txTierId).trim().toLowerCase() : null
+      this.selectedPriceTierName = transaction.priceTierName ?? transaction.price_tier_name ?? null
       const resolvedCustomer = resolveTransactionCustomer(transaction, useCustomerStore(), '')
       this.customerName = resolvedCustomer.name
       this.customerPhone = resolvedCustomer.phone
@@ -347,6 +416,8 @@ export const useCartStore = defineStore('cart', {
       this.items = []
       this.clearCustomer()
       this.tableNumber = ''
+      this.selectedPriceTierSyncId = null
+      this.selectedPriceTierName = null
       this.appliedPromo = null
       this.manualDiscountType = 'fixed'
       this.manualDiscountValue = 0

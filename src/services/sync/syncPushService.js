@@ -220,6 +220,7 @@ async function mapServerConflictToQueueSnapshot(conflict, envelope, activeRegist
     stock_movements: SYNC_ENTITY_TYPES.STOCK_MOVEMENT,
     promos: SYNC_ENTITY_TYPES.PROMO,
     variant_groups: SYNC_ENTITY_TYPES.VARIANT_GROUP,
+    price_tiers: SYNC_ENTITY_TYPES.PRICE_TIER,
   }
   const targetEntityType = entityTypeMap[entity]
   if (!targetEntityType) {
@@ -413,6 +414,7 @@ async function mapServerConflictToQueueSnapshot(conflict, envelope, activeRegist
     stock_movements: SYNC_ENTITY_TYPES.STOCK_MOVEMENT,
     promos: SYNC_ENTITY_TYPES.PROMO,
     variant_groups: SYNC_ENTITY_TYPES.VARIANT_GROUP,
+    price_tiers: SYNC_ENTITY_TYPES.PRICE_TIER,
   }
   if (genericEntities[entity]) {
     const targetType = genericEntities[entity]
@@ -496,7 +498,8 @@ export function createSyncPushService({
       accumulated.sales.length + additions.sales.length > MAX_ENTITY_PER_TYPE ||
       accumulated.sale_items.length + additions.sale_items.length > MAX_ENTITY_PER_TYPE ||
       accumulated.expenses.length + additions.expenses.length > MAX_ENTITY_PER_TYPE ||
-      (accumulated.variant_groups?.length || 0) + (additions.variant_groups?.length || 0) > MAX_ENTITY_PER_TYPE
+      (accumulated.variant_groups?.length || 0) + (additions.variant_groups?.length || 0) > MAX_ENTITY_PER_TYPE ||
+      (accumulated.price_tiers?.length || 0) + (additions.price_tiers?.length || 0) > MAX_ENTITY_PER_TYPE
     )
   }
 
@@ -513,6 +516,7 @@ export function createSyncPushService({
       changes.stock_movements.length > MAX_ENTITY_PER_TYPE ||
       (changes.promos?.length || 0) > MAX_ENTITY_PER_TYPE ||
       (changes.variant_groups?.length || 0) > MAX_ENTITY_PER_TYPE ||
+      (changes.price_tiers?.length || 0) > MAX_ENTITY_PER_TYPE ||
       changes.deletions.length > MAX_ENTITY_PER_TYPE
     )
   }
@@ -1350,6 +1354,7 @@ export function createSyncPushService({
           stock_movements: [],
           promos: [],
           variant_groups: [],
+          price_tiers: [],
           deletions: [],
         }
 
@@ -1538,6 +1543,7 @@ export function createSyncPushService({
             mapped.changes.stock_movements.length > 0 ||
             (mapped.changes.promos?.length || 0) > 0 ||
             (mapped.changes.variant_groups?.length || 0) > 0 ||
+            (mapped.changes.price_tiers?.length || 0) > 0 ||
             mapped.changes.deletions.length > 0
 
           if (!isMapped || !hasServerChanges) {
@@ -1620,6 +1626,9 @@ export function createSyncPushService({
             }
             if (mapped.changes.variant_groups) {
               accumulatedChanges.variant_groups.push(...mapped.changes.variant_groups)
+            }
+            if (mapped.changes.price_tiers) {
+              accumulatedChanges.price_tiers.push(...mapped.changes.price_tiers)
             }
             accumulatedChanges.deletions.push(...mapped.changes.deletions)
           }

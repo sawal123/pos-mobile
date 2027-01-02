@@ -373,6 +373,33 @@ export function createSQLiteAdapter({ database = DB_NAME, version = DB_VERSION }
         ),
       ])
 
+      const tierPricesByProductId = new Map()
+      try {
+        const { values: tierPriceRows = [] } = await db.query(
+          `SELECT product_sync_id, price_tier_sync_id, price, is_override
+           FROM product_price_tiers ORDER BY rowid ASC`,
+        )
+        for (const row of tierPriceRows) {
+          const prodKey = String(row.product_sync_id ?? '')
+          if (!prodKey) continue
+          const tierId = String(row.price_tier_sync_id ?? '').toLowerCase()
+          if (!tierId) continue
+          if (!tierPricesByProductId.has(prodKey)) {
+            tierPricesByProductId.set(prodKey, [])
+          }
+          const isOverride = Boolean(row.is_override)
+          tierPricesByProductId.get(prodKey).push({
+            priceTierSyncId: tierId,
+            price_tier_sync_id: tierId,
+            price: Number(row.price ?? 0),
+            isOverride,
+            is_override: isOverride,
+          })
+        }
+      } catch {
+        // Table may not exist in legacy test mocks
+      }
+
       return {
         categories: categoryRows.map((row) => row.name),
         products: productRows.map((row) => ({
@@ -396,6 +423,7 @@ export function createSQLiteAdapter({ database = DB_NAME, version = DB_VERSION }
           isSellable: row.is_sellable === undefined ? true : Boolean(row.is_sellable),
           isActive: Boolean(row.is_active),
           variantGroupIds: parseJsonValue(row.variant_group_ids, []),
+          tierPrices: tierPricesByProductId.get(String(row.id)) ?? [],
         })),
         stockMovements: await readAppState(APP_STATE_KEYS.stockMovements, []),
       }
@@ -450,6 +478,41 @@ export function createSQLiteAdapter({ database = DB_NAME, version = DB_VERSION }
             productRows,
             25,
           )
+        }
+
+        try {
+          await db.run('DELETE FROM product_price_tiers', [], false)
+          const tierPriceRows = []
+          for (const product of products || []) {
+            const rawTierPrices = Array.isArray(product.tierPrices)
+              ? product.tierPrices
+              : Array.isArray(product.tier_prices)
+                ? product.tier_prices
+                : []
+            for (const tp of rawTierPrices) {
+              const tierId = String(tp?.priceTierSyncId ?? tp?.price_tier_sync_id ?? '').trim().toLowerCase()
+              if (!tierId) continue
+              const priceNum = Number(tp?.price)
+              if (!Number.isFinite(priceNum) || priceNum < 0) continue
+              tierPriceRows.push([
+                String(product.id),
+                tierId,
+                Math.round(priceNum),
+                (tp.isOverride ?? tp.is_override) ? 1 : 0,
+              ])
+            }
+          }
+          if (tierPriceRows.length > 0) {
+            await batchInsert(
+              db,
+              'INSERT OR REPLACE INTO product_price_tiers (product_sync_id, price_tier_sync_id, price, is_override)',
+              4,
+              tierPriceRows,
+              50,
+            )
+          }
+        } catch {
+          // Table may not exist in legacy test mocks
         }
 
         if (stockMovements !== undefined) {
@@ -676,6 +739,80 @@ export function createSQLiteAdapter({ database = DB_NAME, version = DB_VERSION }
           }
         } catch (e) {
           console.error('Failed to save dining tables', e)
+        }
+      })
+    },
+    async loadPriceTiers() {
+      const db = await ensureConnection()
+      try {
+        const { values: rows = [] } = await db.query(
+          `SELECT sync_id, sync_version, name, code, markup_type, markup_value,
+                  rounding_unit, is_active, sort_order, status
+           FROM price_tiers ORDER BY sort_order ASC, rowid ASC`,
+        )
+
+        return rows.map((row) => {
+          const syncId = String(row.sync_id).toLowerCase()
+          const isActive = Boolean(row.is_active)
+          const markupType = row.markup_type ?? 'none'
+          const markupValue = Number(row.markup_value ?? 0)
+          const roundingUnit = Number(row.rounding_unit ?? 0)
+          const sortOrder = Number(row.sort_order ?? 0)
+          return {
+            id: syncId,
+            syncId,
+            sync_id: syncId,
+            syncVersion: Number(row.sync_version ?? 1),
+            name: row.name,
+            code: row.code ?? null,
+            markupType,
+            markup_type: markupType,
+            markupValue,
+            markup_value: markupValue,
+            roundingUnit,
+            rounding_unit: roundingUnit,
+            isActive,
+            is_active: isActive,
+            sortOrder,
+            sort_order: sortOrder,
+            status: row.status ?? 'active',
+          }
+        })
+      } catch {
+        return []
+      }
+    },
+    async savePriceTiers(tiers = []) {
+      await withTransaction(async (db) => {
+        try {
+          await db.run('DELETE FROM price_tiers', [], false)
+
+          if (tiers && tiers.length > 0) {
+            const tierRows = tiers.map((tier) => [
+              String(tier.syncId ?? tier.sync_id ?? tier.id).toLowerCase(),
+              Number(tier.syncVersion ?? tier.sync_version ?? 1),
+              String(tier.name ?? '').trim(),
+              tier.code ?? null,
+              String(tier.markupType ?? tier.markup_type ?? 'none'),
+              Number(tier.markupValue ?? tier.markup_value ?? 0),
+              Number(tier.roundingUnit ?? tier.rounding_unit ?? 0),
+              (tier.isActive ?? tier.is_active ?? true) ? 1 : 0,
+              Number(tier.sortOrder ?? tier.sort_order ?? 0),
+              String(tier.status ?? 'active'),
+            ])
+
+            await batchInsert(
+              db,
+              `INSERT OR REPLACE INTO price_tiers
+                (sync_id, sync_version, name, code, markup_type, markup_value,
+                 rounding_unit, is_active, sort_order, status)`,
+              10,
+              tierRows,
+              50,
+            )
+          }
+        } catch (e) {
+          console.error('Failed to save price tiers', e)
         }
       })
     },

@@ -190,6 +190,16 @@ export const useTransactionStore = defineStore('transaction', {
         customerSnapshot = { id: null, name: customer, phone: '', email: '' }
       }
       const tableNumber = payload.tableNumber ?? payload.table_number ?? null
+      const rawPriceTierSyncId = payload.priceTierSyncId ?? payload.price_tier_sync_id ?? null
+      const priceTierSyncId =
+        typeof rawPriceTierSyncId === 'string' && rawPriceTierSyncId.trim()
+          ? rawPriceTierSyncId.trim().toLowerCase()
+          : null
+      const rawPriceTierName = payload.priceTierName ?? payload.price_tier_name ?? null
+      const priceTierName =
+        priceTierSyncId && typeof rawPriceTierName === 'string' && rawPriceTierName.trim()
+          ? rawPriceTierName.trim()
+          : null
 
       const transaction = {
         id: payload.id ?? createTransactionId(),
@@ -199,6 +209,10 @@ export const useTransactionStore = defineStore('transaction', {
         customerSnapshot,
         tableNumber,
         table_number: tableNumber,
+        priceTierSyncId,
+        price_tier_sync_id: priceTierSyncId,
+        priceTierName,
+        price_tier_name: priceTierName,
         businessSnapshot: payload.businessSnapshot ? { ...payload.businessSnapshot } : null,
         status,
         orderStatus,

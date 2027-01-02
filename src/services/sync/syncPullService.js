@@ -16,6 +16,8 @@ import { usePromoStore } from '@/stores/promoStore'
 import { useVariantStore } from '@/stores/variantStore'
 import { useTableStore } from '@/stores/tableStore'
 import { useBusinessStore } from '@/stores/businessStore'
+import { usePriceTierStore, normalizePriceTier } from '@/stores/priceTierStore'
+import { normalizeTierPrices } from '@/utils/priceTierPricing'
 import {
   inspectCloudFirstWorkspace,
   isTransactionMapped,
@@ -37,6 +39,7 @@ const KNOWN_ENTITIES = new Set([
   'promo_targets',
   'variant_groups',
   'dining_tables',
+  'price_tiers',
 ])
 
 const BASE_URL = (import.meta.env?.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
@@ -922,6 +925,7 @@ export function createSyncPullService({
     const promoStore = resolveStore(stores?.promoStore, usePromoStore)
     const variantStore = resolveStore(stores?.variantStore, useVariantStore)
     const tableStore = resolveStore(stores?.tableStore, useTableStore)
+    const priceTierStore = resolveStore(stores?.priceTierStore, usePriceTierStore)
     const businessStore = resolveStore(stores?.businessStore, useBusinessStore)
 
     // ── 6.1. Auto-Backfill missing product images for already-synced devices ─
@@ -1308,6 +1312,7 @@ export function createSyncPullService({
         else if (record.entity === 'cash_ledger') outboxType = 'cash_entry'
         else if (record.entity === 'stock_movements') outboxType = 'stock_movement'
         else if (record.entity === 'sales') outboxType = 'transaction'
+        else if (record.entity === 'price_tiers') outboxType = 'price_tier'
         else if (record.entity === 'sale_items') {
           outboxType = 'transaction'
           syncId = (record.data.sale_sync_id || '').toLowerCase()
@@ -1460,6 +1465,7 @@ export function createSyncPullService({
     const nextPromos = promoStore ? promoStore.promos.map((p) => ({ ...p })) : []
     const nextVariantGroups = variantStore ? variantStore.groups.map((g) => ({ ...g })) : []
     const nextDiningTables = tableStore ? tableStore.tables.map((t) => ({ ...t })) : []
+    const nextPriceTiers = priceTierStore ? priceTierStore.tiers.map((t) => ({ ...t })) : []
     const nextShift = shiftStore
       ? {
           id: shiftStore.id,
@@ -1848,6 +1854,9 @@ export function createSyncPullService({
           if (Array.isArray(data.variant_group_sync_ids)) {
             existingProd.variantGroupIds = data.variant_group_sync_ids
           }
+          if (Array.isArray(data.tier_prices)) {
+            existingProd.tierPrices = normalizeTierPrices(data.tier_prices)
+          }
         } else if (status !== 'deleted') {
           nextProducts.push({
             id: syncId,
@@ -1874,6 +1883,7 @@ export function createSyncPullService({
             isSellable: data.is_sellable !== undefined ? Boolean(data.is_sellable) : true,
             isActive: isAvailableInOutlet ? remoteIsActive : false,
             variantGroupIds: Array.isArray(data.variant_group_sync_ids) ? data.variant_group_sync_ids : [],
+            tierPrices: Array.isArray(data.tier_prices) ? normalizeTierPrices(data.tier_prices) : [],
           })
           pushPlannedBind({
             type: 'bind',
@@ -2018,6 +2028,34 @@ export function createSyncPullService({
 
         appliedCount++
         serverVersionsToSave[`dining_tables:${syncId}`] = {
+          syncVersion,
+          syncSequence: sync_sequence,
+        }
+      } else if (entity === 'price_tiers') {
+        const tierRecord = normalizePriceTier({
+          ...data,
+          syncId,
+          syncVersion,
+        })
+
+        const existingTierIndex = nextPriceTiers.findIndex(
+          (t) => String(t.syncId ?? t.id).toLowerCase() === syncId,
+        )
+
+        if (data.status === 'deleted' || !tierRecord) {
+          if (existingTierIndex !== -1) {
+            nextPriceTiers.splice(existingTierIndex, 1)
+          }
+        } else {
+          if (existingTierIndex !== -1) {
+            nextPriceTiers[existingTierIndex] = tierRecord
+          } else {
+            nextPriceTiers.push(tierRecord)
+          }
+        }
+
+        appliedCount++
+        serverVersionsToSave[`price_tiers:${syncId}`] = {
           syncVersion,
           syncSequence: sync_sequence,
         }
@@ -2506,8 +2544,21 @@ export function createSyncPullService({
             }
           : null
 
+        const remotePriceTierSyncId =
+          typeof data.price_tier_sync_id === 'string' && data.price_tier_sync_id.trim()
+            ? data.price_tier_sync_id.trim().toLowerCase()
+            : null
+        const remotePriceTierName =
+          typeof data.price_tier_name === 'string' && data.price_tier_name.trim()
+            ? data.price_tier_name.trim()
+            : null
+
         if (existingTrx) {
           existingTrx.invoiceNumber = transaction_number
+          existingTrx.priceTierSyncId = remotePriceTierSyncId
+          existingTrx.price_tier_sync_id = remotePriceTierSyncId
+          existingTrx.priceTierName = remotePriceTierName
+          existingTrx.price_tier_name = remotePriceTierName
           existingTrx.status = status
           existingTrx.subtotal = Number(subtotal)
           existingTrx.discount = Number(discount_amount || 0)
@@ -2548,6 +2599,10 @@ export function createSyncPullService({
           const newTrx = {
             id: syncId,
             invoiceNumber: transaction_number,
+            priceTierSyncId: remotePriceTierSyncId,
+            price_tier_sync_id: remotePriceTierSyncId,
+            priceTierName: remotePriceTierName,
+            price_tier_name: remotePriceTierName,
             customer: customerName,
             customerId: resolvedCustomerId,
             customerSnapshot: remoteCustomerSnapshot,
@@ -2917,6 +2972,11 @@ export function createSyncPullService({
         tables: nextDiningTables,
       })
     }
+    if (priceTierStore) {
+      priceTierStore.$patch({
+        tiers: nextPriceTiers,
+      })
+    }
 
     // ── 11. Flush persistence scheduler (persists Pinia state to SQLite) ───────
     if (typeof options.onProgress === 'function') {
@@ -2944,6 +3004,9 @@ export function createSyncPullService({
       }
       if (typeof adapter.saveDiningTables === 'function') {
         await adapter.saveDiningTables(nextDiningTables)
+      }
+      if (typeof adapter.savePriceTiers === 'function') {
+        await adapter.savePriceTiers(nextPriceTiers)
       }
     }
 

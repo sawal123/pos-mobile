@@ -245,9 +245,17 @@ function buildMetadataLines(transaction, width) {
   const lines = []
   const isLaundry = Boolean(transaction?.orderNumber)
 
+  const channelName =
+    typeof (transaction?.priceTierName ?? transaction?.price_tier_name) === 'string'
+      ? (transaction?.priceTierName ?? transaction?.price_tier_name).trim()
+      : ''
+
   if (isLaundry) {
     lines.push(...wrapText(`No. Order: ${transaction.orderNumber}`, width))
     lines.push(...wrapText(`Tanggal Masuk: ${formatReceiptDateTime(transaction.createdAt)}`, width))
+    if (channelName) {
+      lines.push(...wrapText(`Channel: ${channelName}`, width))
+    }
     if (transaction?.tableNumber || transaction?.table_number) {
       lines.push(...wrapText(`Meja: ${transaction.tableNumber || transaction.table_number}`, width))
     }
@@ -280,6 +288,9 @@ function buildMetadataLines(transaction, width) {
 
   lines.push(...wrapText(`Invoice: ${transaction?.invoiceNumber || transaction?.id || '-'}`, width))
   lines.push(...wrapText(`Tanggal: ${formatReceiptDateTime(transaction?.createdAt)}`, width))
+  if (channelName) {
+    lines.push(...wrapText(`Channel: ${channelName}`, width))
+  }
   if (transaction?.tableNumber || transaction?.table_number) {
     lines.push(...wrapText(`Meja: ${transaction.tableNumber || transaction.table_number}`, width))
   }

@@ -448,6 +448,8 @@ async function completePayment() {
         taxRate: taxStore.enabled ? taxStore.rate : 0,
         total: cartStore.total,
         tableNumber: cartStore.tableNumber || null,
+        priceTierSyncId: cartStore.selectedPriceTierSyncId || null,
+        priceTierName: cartStore.selectedPriceTierName || null,
         businessSnapshot: {
           name: businessStore.name,
           outlet: businessStore.outlet,

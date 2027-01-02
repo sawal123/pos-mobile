@@ -139,8 +139,8 @@ beforeEach(() => {
 })
 
 describe('P9 database migration v2/v3/v4', () => {
-  it('DB_VERSION sekarang 9', () => {
-    expect(DB_VERSION).toBe(9)
+  it('DB_VERSION sekarang 10', () => {
+    expect(DB_VERSION).toBe(10)
   })
 
   it('migrasi v2 mendefinisikan sync_queue', () => {

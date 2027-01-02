@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import { formatCurrency } from '@/utils/formatters'
+import { resolveProductPrice } from '@/utils/priceTierPricing'
 
 const props = defineProps({
   product: {
@@ -13,6 +14,10 @@ const props = defineProps({
   inCart: {
     type: Boolean,
     default: false,
+  },
+  activeTier: {
+    type: Object,
+    default: null,
   },
 })
 
@@ -41,21 +46,18 @@ const hasVariants = computed(
     Boolean(props.product.variantGroupIds?.length || props.product.variant_group_ids?.length || props.product.hasVariants),
 )
 
-const promoPriceVal = computed(() => {
-  const val = Number(props.product.promoPrice ?? props.product.promo_price)
-  return Number.isFinite(val) && val > 0 && val < Number(props.product.price) ? val : null
-})
+const resolvedPricing = computed(() => resolveProductPrice(props.product, props.activeTier))
+
+const promoPriceVal = computed(() => resolvedPricing.value.promoPrice)
 
 const discountPercent = computed(() => {
-  if (!promoPriceVal.value) return 0
-  const regularPrice = Number(props.product.price)
+  if (!resolvedPricing.value.isPromoApplied || !promoPriceVal.value) return 0
+  const regularPrice = resolvedPricing.value.regularPrice
   if (!regularPrice || regularPrice <= 0) return 0
   return Math.round(((regularPrice - promoPriceVal.value) / regularPrice) * 100)
 })
 
-const effectivePrice = computed(() => {
-  return promoPriceVal.value ?? props.product.price
-})
+const effectivePrice = computed(() => resolvedPricing.value.effectivePrice)
 </script>
 
 <template>

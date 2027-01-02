@@ -30,6 +30,7 @@ export function createMemoryAdapter({ storageKey = null } = {}) {
     variantGroups: [],
     diningTables: [],
     paymentMethods: [],
+    priceTiers: [],
     cashierState: null,
     shiftState: null,
     cashState: null,
@@ -191,6 +192,12 @@ export function createMemoryAdapter({ storageKey = null } = {}) {
     },
     async savePaymentMethods(methods) {
       state.paymentMethods = cloneValue(methods || [])
+    },
+    async loadPriceTiers() {
+      return cloneValue(state.priceTiers || [])
+    },
+    async savePriceTiers(tiers) {
+      state.priceTiers = cloneValue(tiers || [])
     },
     async loadIngredients() {
       return cloneValue(state.ingredients || { ingredients: [], recipes: {}, movements: [] })

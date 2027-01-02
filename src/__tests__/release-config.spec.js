@@ -68,8 +68,8 @@ describe('P35 Android release configuration', () => {
     expect(capacitorConfig.appId).toBe(APPLICATION_ID)
   })
 
-  it('DB_VERSION 9 mencakup migrasi barcode produk, units/promo_price, dan payment_methods', () => {
-    expect(DB_VERSION).toBe(9)
+  it('DB_VERSION 10 mencakup migrasi barcode produk, units/promo_price, payment_methods, dan price_tiers', () => {
+    expect(DB_VERSION).toBe(10)
   })
 
   it('kredensial signing hanya dibaca dari env var atau keystore.properties', () => {
