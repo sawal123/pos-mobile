@@ -93,6 +93,21 @@ const filteredMembers = computed(() => {
   })
 })
 
+function memberInitial(name) {
+  const clean = String(name ?? '').trim()
+  return clean ? clean.charAt(0).toUpperCase() : '?'
+}
+
+function avatarClasses(role) {
+  if (role === 'owner') {
+    return 'bg-indigo-50 text-primary dark:bg-indigo-500/20 dark:text-indigo-300'
+  }
+  if (role === 'cashier') {
+    return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+  }
+  return 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
+}
+
 function roleLabel(role) {
   if (role === 'owner') return 'Pemilik'
   if (role === 'cashier') return 'Kasir'
@@ -323,46 +338,64 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-2xl space-y-4 pb-28">
-    <!-- Mobile-First Header -->
-    <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+  <div class="w-full space-y-4 pb-28">
+    <!-- Clean Header -->
+    <header class="flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
         <button
           type="button"
           aria-label="Kembali ke Pengaturan"
-          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-zinc-200 bg-white text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-zinc-200"
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-200/90 bg-white text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-zinc-200"
           @click="router.push({ name: 'settings' })"
         >
-          <AppIcon name="chevron-left" class="h-5 w-5" />
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m6-7-7 7 7 7" />
+          </svg>
         </button>
         <div class="min-w-0 flex-1">
-          <h1 class="truncate text-xl font-black text-ink-primary">Pengguna &amp; Kasir</h1>
+          <h1 class="truncate text-xl font-bold tracking-tight text-ink-primary">Pengguna &amp; Kasir</h1>
           <p class="truncate text-xs text-ink-secondary">
-            Kelola akun kasir dan buat kode login tanpa dashboard web
+            Kelola akun kasir dan kode login perangkat.
           </p>
         </div>
       </div>
 
       <div v-if="isOwner" class="flex items-center gap-2 shrink-0">
-        <BaseButton
-          variant="secondary"
-          size="sm"
-          class="min-h-10 cursor-pointer"
+        <button
+          type="button"
+          aria-label="Muat Ulang"
+          title="Muat Ulang"
           :disabled="loading"
           data-testid="btn-refresh-members"
+          class="flex h-10 w-10 items-center justify-center rounded-2xl border border-zinc-200/90 bg-white text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-95 disabled:opacity-50 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-zinc-200"
           @click="loadMembers"
         >
-          Muat Ulang
-        </BaseButton>
-        <BaseButton
-          variant="primary"
-          size="sm"
-          class="min-h-10 cursor-pointer"
+          <svg
+            class="h-4 w-4"
+            :class="{ 'animate-spin': loading }"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+        <button
+          type="button"
           data-testid="btn-open-invite-modal"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-2xl bg-primary px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-xs transition hover:bg-primary-light active:scale-95 cursor-pointer"
           @click="openInviteModal"
         >
-          + Undang
-        </BaseButton>
+          <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+            <circle cx="8.5" cy="7" r="4" />
+            <line x1="20" y1="8" x2="20" y2="14" />
+            <line x1="23" y1="11" x2="17" y2="11" />
+          </svg>
+          <span>Undang</span>
+        </button>
       </div>
     </header>
 
@@ -390,15 +423,26 @@ onMounted(() => {
         {{ feedbackMessage }}
       </p>
 
-      <!-- Search & Filter -->
-      <div class="space-y-2.5">
-        <BaseInput
-          v-model="searchQuery"
-          placeholder="Cari nama, email, atau cabang..."
-          aria-label="Cari pengguna atau kasir"
-          data-testid="cashier-users-search"
-        />
-        <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+      <!-- Search & Segmented Filter -->
+      <div class="space-y-3">
+        <div class="relative">
+          <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-ink-secondary">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+          </span>
+          <input
+            v-model="searchQuery"
+            type="text"
+            placeholder="Cari nama, email, atau cabang..."
+            aria-label="Cari pengguna atau kasir"
+            data-testid="cashier-users-search"
+            class="min-h-11 w-full rounded-2xl border border-zinc-200/90 bg-white pl-10 pr-4 text-sm text-ink-primary placeholder:text-zinc-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-[#171C2B] dark:text-white"
+          />
+        </div>
+
+        <div class="grid grid-cols-4 gap-1 rounded-2xl bg-indigo-50/70 p-1.5 text-xs dark:bg-slate-800/80">
           <button
             v-for="tab in [
               { id: 'all', label: 'Semua' },
@@ -408,11 +452,11 @@ onMounted(() => {
             ]"
             :key="tab.id"
             type="button"
-            class="min-h-9 shrink-0 rounded-xl border px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
+            class="min-h-9 rounded-xl px-2 py-2 text-center font-semibold transition cursor-pointer"
             :class="
               roleFilter === tab.id
-                ? 'border-primary bg-primary text-white'
-                : 'border-zinc-200 bg-white text-ink-secondary dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                ? 'bg-white font-bold text-primary shadow-xs dark:bg-slate-900 dark:text-indigo-300'
+                : 'text-ink-secondary hover:text-ink-primary'
             "
             @click="roleFilter = tab.id"
           >
@@ -468,16 +512,25 @@ onMounted(() => {
       </BaseCard>
 
       <!-- Member List -->
-      <div v-else class="space-y-3" data-testid="cashier-users-list">
+      <div v-else class="space-y-3.5" data-testid="cashier-users-list">
         <BaseCard
           v-for="member in filteredMembers"
           :key="member.id"
           data-testid="cashier-member-card"
-          class="p-4 space-y-3"
+          class="p-4 sm:p-5 space-y-3.5 rounded-3xl"
         >
-          <div class="flex items-start justify-between gap-3">
+          <!-- Member Identity Row -->
+          <div class="flex items-center gap-3.5">
+            <span
+              class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold"
+              :class="avatarClasses(member.role)"
+              aria-hidden="true"
+            >
+              {{ memberInitial(member.name) }}
+            </span>
+
             <div class="min-w-0 flex-1">
-              <div class="flex flex-wrap items-center gap-1.5">
+              <div class="flex flex-wrap items-center gap-2">
                 <h2 class="text-base font-bold text-ink-primary truncate">
                   {{ member.name }}
                 </h2>
@@ -486,24 +539,29 @@ onMounted(() => {
                 </BaseBadge>
               </div>
               <p class="mt-0.5 text-xs text-ink-secondary break-all">{{ member.email }}</p>
-              <div class="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-ink-secondary">
-                <span
-                  v-if="member.outletName"
-                  class="rounded-md bg-zinc-100 px-2 py-0.5 font-medium text-ink-primary dark:bg-slate-800 dark:text-slate-200"
-                >
-                  {{ member.outletName }}
-                </span>
-                <span
-                  v-else-if="member.role === 'owner'"
-                  class="rounded-md bg-zinc-100 px-2 py-0.5 font-medium text-ink-secondary dark:bg-slate-800"
-                >
-                  Semua Cabang
-                </span>
-                <span v-if="member.emailVerified" class="text-emerald-600 dark:text-emerald-400 font-medium">
-                  Terverifikasi
-                </span>
-              </div>
             </div>
+          </div>
+
+          <!-- Outlet & Verification Meta Row -->
+          <div class="flex flex-wrap items-center gap-2.5 border-t border-zinc-100 pt-3 text-xs dark:border-slate-800">
+            <span
+              class="inline-flex items-center gap-1.5 rounded-full bg-indigo-50/70 px-3 py-1 font-medium text-ink-primary dark:bg-slate-800 dark:text-slate-200"
+            >
+              <svg class="h-3.5 w-3.5 text-ink-secondary shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9l1.5-5h15L21 9M4 9v10a1 1 0 001 1h14a1 1 0 001-1V9M9 20v-6h6v6" />
+              </svg>
+              <span>{{ member.outletName || (member.role === 'owner' ? 'Semua Cabang' : 'Outlet Utama') }}</span>
+            </span>
+
+            <span
+              v-if="member.emailVerified"
+              class="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400"
+            >
+              <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>Terverifikasi</span>
+            </span>
           </div>
 
           <!-- Actions (non-owner members) -->
@@ -511,33 +569,41 @@ onMounted(() => {
             v-if="member.role !== 'owner'"
             class="flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3 dark:border-slate-800"
           >
-            <BaseButton
-              variant="primary"
-              size="sm"
-              class="min-h-10 flex-1 cursor-pointer"
+            <button
+              type="button"
               :data-testid="`btn-login-code-${member.id}`"
+              class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl border border-primary/70 bg-indigo-50/40 px-4 py-2 text-xs sm:text-sm font-bold text-primary transition hover:bg-indigo-50 active:scale-[0.99] cursor-pointer dark:border-indigo-500/60 dark:bg-indigo-950/35 dark:text-indigo-300"
               @click="openLoginCodeModal(member)"
             >
-              Kode Login
-            </BaseButton>
-            <BaseButton
-              variant="secondary"
-              size="sm"
-              class="min-h-10 cursor-pointer"
+              <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+              </svg>
+              <span>Kode Login</span>
+            </button>
+
+            <button
+              type="button"
               :data-testid="`btn-edit-role-${member.id}`"
+              class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl border border-zinc-200/90 bg-white px-3.5 py-2 text-xs sm:text-sm font-semibold text-ink-primary transition hover:bg-zinc-50 active:scale-[0.99] cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-white"
               @click="openEditRoleModal(member)"
             >
-              Ubah Peran
-            </BaseButton>
-            <BaseButton
-              variant="danger"
-              size="sm"
-              class="min-h-10 cursor-pointer"
+              <svg class="h-4 w-4 shrink-0 text-ink-secondary" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+              </svg>
+              <span>Ubah Peran</span>
+            </button>
+
+            <button
+              type="button"
               :data-testid="`btn-remove-member-${member.id}`"
+              class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl bg-rose-50 px-3.5 py-2 text-xs sm:text-sm font-semibold text-rose-600 transition hover:bg-rose-100 active:scale-[0.99] cursor-pointer dark:bg-rose-950/50 dark:text-rose-300"
               @click="removeTarget = member"
             >
-              Hapus
-            </BaseButton>
+              <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+              <span>Hapus</span>
+            </button>
           </div>
         </BaseCard>
       </div>
