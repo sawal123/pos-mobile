@@ -88,7 +88,7 @@ describe('ReportsView UI/UX Enhancement', () => {
     expect(wrapper.text()).toContain('Profit Bersih')
 
     // Payment methods breakdown
-    expect(wrapper.text()).toContain('Tunai (Cash)')
+    expect(wrapper.text()).toContain('Tunai')
     expect(wrapper.text()).toContain('QRIS')
 
     // Top selling

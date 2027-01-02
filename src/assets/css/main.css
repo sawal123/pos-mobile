@@ -360,6 +360,18 @@ body.product-scanner-native {
 body.product-scanner-native > #app { visibility: hidden; }
 body.product-scanner-native .product-scanner-overlay { visibility: visible; }
 
+/* Hide scrollbar completely when .no-scrollbar is applied */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 /* Minimalist thin scrollbars across scrollable containers */
 *:not(.no-scrollbar) {
   scrollbar-width: thin;

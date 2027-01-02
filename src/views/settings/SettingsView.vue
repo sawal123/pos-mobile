@@ -269,6 +269,9 @@ const cloudAccount = computed(() => cloudStore.user?.email || '-')
 const isCashier = computed(
   () => cloudStore.role === 'cashier' || cloudStore.isCashierContext === true,
 )
+const isOwner = computed(
+  () => cloudStore.isAuthenticated && String(cloudStore.role ?? '').toLowerCase() === 'owner',
+)
 const subscriptionEntryTitle = computed(() => (cloudLinked.value ? 'Langganan Saya' : 'Langganan'))
 
 const cloudSubscriptionLabel = computed(() => {
@@ -1275,8 +1278,40 @@ async function handleTestPrint() {
             testid="settings-menu-payment-methods"
             @select="router.push({ name: 'payment-methods' })"
           />
+          <SettingsMenuItem
+            v-if="isOwner"
+            icon="variants"
+            title="Tingkatan Harga"
+            subtitle="Kelola harga channel (GrabFood, GoFood, ShopeeFood, Grosir)"
+            testid="settings-menu-price-tiers"
+            @select="router.push({ name: 'price-tiers' })"
+          />
         </div>
       </SettingsSection>
+      <button
+        v-if="isOwner"
+        type="button"
+        data-testid="settings-menu-cashier-users"
+        class="flex w-full items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3.5 text-left transition hover:bg-surface/60 active:bg-surface cursor-pointer dark:border-slate-800"
+        @click="router.push({ name: 'cashier-users' })"
+      >
+        <span class="flex min-w-0 items-center gap-3">
+          <span
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface text-ink-secondary"
+          >
+            <AppIcon name="customers" />
+          </span>
+          <span class="min-w-0">
+            <span class="block truncate text-sm font-semibold text-ink-primary">
+              Pengguna &amp; Kasir
+            </span>
+            <span class="block truncate text-xs text-ink-secondary">
+              Kelola kasir &amp; buat kode login langsung dari HP
+            </span>
+          </span>
+        </span>
+        <AppIcon name="chevron-right" class="h-4 w-4 shrink-0 text-ink-secondary" />
+      </button>
       <button
         type="button"
         data-testid="settings-menu-backup"

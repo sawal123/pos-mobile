@@ -30,7 +30,7 @@ const periods = [
   { id: 'today', label: 'Hari Ini' },
   { id: '7days', label: '7 Hari' },
   { id: 'month', label: 'Bulan Ini' },
-  { id: 'range', label: 'Rentang Tanggal' },
+  { id: 'range', label: 'Rentang' },
 ]
 
 function parseLocalDate(dateStr) {
@@ -207,17 +207,17 @@ const netMargin = computed(() =>
 // Payment Methods Breakdown
 const paymentBreakdown = computed(() => {
   const result = {
-    cash: { count: 0, total: 0, label: 'Tunai (Cash)', icon: 'cash' },
+    cash: { count: 0, total: 0, label: 'Tunai', icon: 'cash' },
     qris: { count: 0, total: 0, label: 'QRIS', icon: 'pos' },
     transfer: { count: 0, total: 0, label: 'Transfer Bank', icon: 'sync' },
-    other: { count: 0, total: 0, label: 'Lainnya', icon: 'more' },
+    card: { count: 0, total: 0, label: 'Kartu Debit', icon: 'card' },
   }
 
   for (const trx of paidTransactions.value) {
     const method = (trx.paymentMethod || 'cash').toLowerCase()
     const amount = Number(trx.total || 0)
 
-    if (method === 'cash') {
+    if (method === 'cash' || method === 'tunai') {
       result.cash.count++
       result.cash.total += amount
     } else if (method === 'qris') {
@@ -227,8 +227,8 @@ const paymentBreakdown = computed(() => {
       result.transfer.count++
       result.transfer.total += amount
     } else {
-      result.other.count++
-      result.other.total += amount
+      result.card.count++
+      result.card.total += amount
     }
   }
 
@@ -326,13 +326,13 @@ function copyReportReceipt() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-xl space-y-4 pb-36">
-    <!-- Header Minimalis & Simple -->
-    <header class="flex items-center justify-between gap-1.5">
-      <div class="flex items-center gap-2 min-w-0">
+  <div class="w-full space-y-4 pb-36">
+    <!-- Header Clean & Full-Width on Tablet -->
+    <header class="flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
         <button
           type="button"
-          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white text-ink-primary shadow-xs transition hover:bg-zinc-50 active:scale-95"
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-200/90 bg-white text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           aria-label="Kembali ke Home"
           @click="router.push('/home')"
         >
@@ -341,18 +341,17 @@ function copyReportReceipt() {
           </svg>
         </button>
 
-        <div class="min-w-0">
-          <p class="text-[9px] font-bold uppercase tracking-wider text-primary">Finansial</p>
-          <h1 class="text-xs sm:text-sm font-bold tracking-tight text-ink-primary whitespace-nowrap">Laporan Keuangan</h1>
-        </div>
+        <h1 class="truncate text-lg sm:text-xl font-bold tracking-tight text-ink-primary">
+          Laporan Keuangan
+        </h1>
       </div>
 
       <button
         type="button"
-        class="inline-flex shrink-0 items-center gap-1 rounded-xl border border-zinc-200 bg-white px-2 py-1 text-[11px] font-semibold text-zinc-700 shadow-xs transition hover:bg-zinc-50 active:scale-95"
+        class="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-2xl border border-zinc-200/90 bg-white px-3.5 py-2 text-xs sm:text-sm font-semibold text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-white"
         @click="showReceiptModal = true"
       >
-        <svg class="h-3.5 w-3.5 text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg class="h-4 w-4 text-ink-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
         </svg>
         <span class="whitespace-nowrap"><span class="sr-only">Ringkasan </span>Struk</span>
@@ -360,15 +359,15 @@ function copyReportReceipt() {
     </header>
 
     <!-- Period Segmented Control + Date Flicker & Date Range -->
-    <section class="space-y-2">
-      <div class="flex items-center gap-1 overflow-x-auto no-scrollbar rounded-2xl bg-zinc-100 p-1 text-[11px]">
+    <section class="space-y-3">
+      <div class="flex items-center gap-1 overflow-x-auto no-scrollbar rounded-2xl bg-indigo-50/70 p-1.5 text-xs dark:bg-slate-800/80">
         <button
           v-for="p in periods"
           :key="p.id"
           type="button"
           :data-testid="`reports-period-${p.id}`"
-          class="flex-1 py-1.5 px-2.5 text-center font-medium rounded-xl transition-all whitespace-nowrap cursor-pointer"
-          :class="selectedPeriod === p.id ? 'bg-white font-bold text-ink-primary shadow-xs' : 'text-zinc-500 hover:text-ink-primary'"
+          class="flex-1 min-h-9 py-2 px-3 text-center font-medium rounded-xl transition-all whitespace-nowrap cursor-pointer"
+          :class="selectedPeriod === p.id ? 'bg-white font-bold text-primary shadow-xs dark:bg-slate-900 dark:text-indigo-300' : 'text-ink-secondary hover:text-ink-primary'"
           @click="selectPeriod(p.id)"
         >
           {{ p.label }}
@@ -376,15 +375,15 @@ function copyReportReceipt() {
       </div>
 
       <!-- Date Flicker Navigator Bar -->
-      <div class="flex items-center justify-between rounded-2xl border border-zinc-200/80 bg-white p-1.5 shadow-xs">
+      <div class="flex items-center justify-between rounded-2xl border border-zinc-200/80 bg-white p-2 shadow-2xs dark:border-slate-700/80 dark:bg-[#171C2B]">
         <button
           type="button"
           data-testid="reports-date-flicker-prev"
-          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-zinc-600 hover:bg-zinc-100 hover:text-ink-primary active:scale-95 transition cursor-pointer"
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-ink-secondary hover:bg-zinc-100 hover:text-ink-primary active:scale-95 transition cursor-pointer dark:hover:bg-slate-800"
           title="Hari Sebelumnya"
           @click="shiftFlickerDate(-1)"
         >
-          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
           </svg>
         </button>
@@ -393,7 +392,7 @@ function copyReportReceipt() {
           <svg class="h-4 w-4 text-primary shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
           </svg>
-          <span data-testid="reports-date-flicker-label" class="text-xs sm:text-sm font-semibold text-ink-primary truncate">
+          <span data-testid="reports-date-flicker-label" class="text-sm font-bold text-ink-primary truncate">
             {{ periodLabel }}
           </span>
           <input
@@ -409,11 +408,11 @@ function copyReportReceipt() {
         <button
           type="button"
           data-testid="reports-date-flicker-next"
-          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-zinc-600 hover:bg-zinc-100 hover:text-ink-primary active:scale-95 transition cursor-pointer"
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-ink-secondary hover:bg-zinc-100 hover:text-ink-primary active:scale-95 transition cursor-pointer dark:hover:bg-slate-800"
           title="Hari Berikutnya"
           @click="shiftFlickerDate(1)"
         >
-          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
           </svg>
         </button>
@@ -423,196 +422,220 @@ function copyReportReceipt() {
       <div
         v-if="selectedPeriod === 'range'"
         data-testid="reports-date-range-picker"
-        class="grid grid-cols-2 gap-2 rounded-2xl border border-zinc-200/80 bg-white p-3 shadow-xs"
+        class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl border border-zinc-200/80 bg-white p-3.5 shadow-2xs dark:border-slate-700/80 dark:bg-[#171C2B]"
       >
-        <label class="space-y-1">
-          <span class="block text-[10px] font-semibold uppercase tracking-wider text-ink-secondary">
+        <label class="space-y-1.5">
+          <span class="block text-xs font-semibold text-ink-secondary">
             Dari Tanggal
           </span>
           <input
             type="date"
             data-testid="reports-date-range-start"
             :value="rangeStart"
-            class="h-9 w-full rounded-xl border border-zinc-200 bg-surface px-2.5 text-xs font-medium text-ink-primary focus:border-primary focus:outline-none"
+            class="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm font-medium text-ink-primary focus:border-primary focus:outline-none dark:border-slate-700 dark:bg-slate-900"
             @change="onRangeStartChange"
           />
         </label>
-        <label class="space-y-1">
-          <span class="block text-[10px] font-semibold uppercase tracking-wider text-ink-secondary">
+        <label class="space-y-1.5">
+          <span class="block text-xs font-semibold text-ink-secondary">
             Sampai Tanggal
           </span>
           <input
             type="date"
             data-testid="reports-date-range-end"
             :value="rangeEnd"
-            class="h-9 w-full rounded-xl border border-zinc-200 bg-surface px-2.5 text-xs font-medium text-ink-primary focus:border-primary focus:outline-none"
+            class="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm font-medium text-ink-primary focus:border-primary focus:outline-none dark:border-slate-700 dark:bg-slate-900"
             @change="onRangeEndChange"
           />
         </label>
       </div>
     </section>
 
-    <!-- Unified Minimalist Financial Card -->
-    <section class="rounded-3xl border border-zinc-200/80 bg-white p-4 sm:p-5 shadow-soft space-y-3">
-      <!-- Top: Label & Status Badge -->
-      <div class="flex items-center justify-between gap-2">
-        <p class="text-[11px] font-medium text-ink-secondary">
-          Estimasi Laba Bersih
-        </p>
+    <!-- Unified Financial Summary Card -->
+    <section class="rounded-3xl border border-zinc-200/80 bg-white p-5 sm:p-6 shadow-soft space-y-4 dark:border-slate-700/80 dark:bg-[#171C2B]">
+      <!-- Top: Label, Net Profit, Margin & Status Badge -->
+      <div class="flex items-start justify-between gap-3">
+        <div class="space-y-1 min-w-0">
+          <p class="text-xs font-medium text-ink-secondary">
+            Estimasi Laba Bersih
+          </p>
+          <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+            <h2
+              class="text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums"
+              :class="netProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'"
+              data-testid="reports-net-profit"
+            >
+              {{ formatCurrency(netProfit) }}
+            </h2>
+            <span class="text-xs font-medium text-ink-secondary">
+              Margin {{ netMargin }}%
+            </span>
+          </div>
+        </div>
 
         <span
-          class="shrink-0 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-          :class="netProfit >= 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60' : 'bg-rose-50 text-rose-700 border border-rose-200/60'"
+          class="shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
+          :class="netProfit >= 0 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'"
         >
           <span class="h-1.5 w-1.5 rounded-full" :class="netProfit >= 0 ? 'bg-emerald-500' : 'bg-rose-500'" />
           {{ netProfit >= 0 ? 'Profit Bersih' : 'Defisit Usaha' }}
         </span>
       </div>
 
-      <!-- Net Profit Number & Margin -->
-      <div class="flex items-baseline justify-between gap-2">
-        <h2
-          class="font-mono text-xl sm:text-2xl font-bold tracking-tight"
-          :class="netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'"
-          data-testid="reports-net-profit"
-        >
-          {{ formatCurrency(netProfit) }}
-        </h2>
-        <p class="text-[11px] text-ink-secondary shrink-0">
-          Margin: <span class="font-semibold" :class="netMargin >= 0 ? 'text-emerald-700' : 'text-rose-700'">{{ netMargin }}%</span>
-        </p>
-      </div>
-
-      <!-- 4 Core Metrics Grid -->
-      <div class="grid grid-cols-2 gap-2 pt-3 border-t border-zinc-100">
+      <!-- 4 Core Metrics Grid (2 cols on phone, 4 cols on tablet/desktop) -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
         <!-- Omzet -->
-        <div class="rounded-2xl bg-zinc-50/70 p-2.5 sm:p-3 border border-zinc-100 min-w-0">
-          <p class="text-[11px] font-medium text-ink-secondary">Omzet</p>
-          <p class="mt-0.5 font-mono text-xs sm:text-sm font-bold text-ink-primary truncate" data-testid="reports-revenue">
+        <div class="rounded-2xl bg-indigo-50/45 p-3.5 sm:p-4 min-w-0 dark:bg-slate-800/70">
+          <p class="text-xs font-medium text-ink-secondary">Omzet</p>
+          <p class="mt-1 text-base sm:text-lg font-bold text-ink-primary tabular-nums truncate" data-testid="reports-revenue">
             {{ formatCurrency(revenue) }}
           </p>
-          <span class="text-[10px] text-zinc-400 mt-0.5 block truncate">
-            {{ paidTransactions.length }} lunas
+          <span class="text-[11px] text-ink-secondary mt-0.5 block truncate">
+            {{ paidTransactions.length }} nota lunas
           </span>
         </div>
 
         <!-- Transaksi -->
-        <div class="rounded-2xl bg-zinc-50/70 p-2.5 sm:p-3 border border-zinc-100 min-w-0">
-          <p class="text-[11px] font-medium text-ink-secondary">Transaksi</p>
-          <p class="mt-0.5 text-xs sm:text-sm font-bold text-ink-primary truncate" data-testid="reports-transactions-count">
+        <div class="rounded-2xl bg-indigo-50/45 p-3.5 sm:p-4 min-w-0 dark:bg-slate-800/70">
+          <p class="text-xs font-medium text-ink-secondary">Transaksi</p>
+          <p class="mt-1 text-base sm:text-lg font-bold text-ink-primary tabular-nums truncate" data-testid="reports-transactions-count">
             {{ filteredTransactions.length }}
           </p>
-          <span class="text-[10px] text-zinc-400 mt-0.5 block truncate">
+          <span class="text-[11px] text-ink-secondary mt-0.5 block truncate">
             Total nota
           </span>
         </div>
 
-        <!-- Gross Profit -->
-        <div class="rounded-2xl bg-zinc-50/70 p-2.5 sm:p-3 border border-zinc-100 min-w-0">
-          <p class="text-[11px] font-medium text-ink-secondary">Gross Profit</p>
-          <p class="mt-0.5 font-mono text-xs sm:text-sm font-bold text-emerald-600 truncate" data-testid="reports-gross-profit">
+        <!-- Laba Kotor -->
+        <div class="rounded-2xl bg-indigo-50/45 p-3.5 sm:p-4 min-w-0 dark:bg-slate-800/70">
+          <p class="text-xs font-medium text-ink-secondary">Laba Kotor</p>
+          <p class="mt-1 text-base sm:text-lg font-bold text-emerald-600 dark:text-emerald-400 tabular-nums truncate" data-testid="reports-gross-profit">
             {{ formatCurrency(grossProfit) }}
           </p>
-          <span class="text-[10px] text-emerald-600/80 mt-0.5 block truncate">
-            Laba kotor
+          <span class="text-[11px] text-ink-secondary mt-0.5 block truncate">
+            Sebelum biaya
           </span>
         </div>
 
         <!-- Pengeluaran -->
-        <div class="rounded-2xl bg-zinc-50/70 p-2.5 sm:p-3 border border-zinc-100 min-w-0">
-          <p class="text-[11px] font-medium text-ink-secondary">Pengeluaran</p>
-          <p class="mt-0.5 font-mono text-xs sm:text-sm font-bold text-rose-600 truncate" data-testid="reports-expenses">
+        <div class="rounded-2xl bg-indigo-50/45 p-3.5 sm:p-4 min-w-0 dark:bg-slate-800/70">
+          <p class="text-xs font-medium text-ink-secondary">Pengeluaran</p>
+          <p class="mt-1 text-base sm:text-lg font-bold text-rose-600 dark:text-rose-400 tabular-nums truncate" data-testid="reports-expenses">
             {{ formatCurrency(totalExpenses) }}
           </p>
-          <span class="text-[10px] text-rose-600/80 mt-0.5 block truncate">
+          <span class="text-[11px] text-ink-secondary mt-0.5 block truncate">
             {{ filteredExpenses.length }} catatan biaya
           </span>
         </div>
       </div>
     </section>
 
-    <!-- Metode Pembayaran (Clean & Simple) -->
-    <section class="rounded-3xl border border-zinc-200/80 bg-white p-4 sm:p-5 shadow-soft space-y-3">
-      <div class="flex items-center justify-between">
-        <h3 class="text-sm font-bold text-ink-primary">Metode Pembayaran</h3>
-        <span class="text-xs text-ink-secondary">{{ paidTransactions.length }} nota lunas</span>
-      </div>
+    <!-- Secondary Breakdown Cards: 1 col on mobile, 2 cols on tablet/desktop -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- Metode Pembayaran -->
+      <section class="rounded-3xl border border-zinc-200/80 bg-white p-5 sm:p-6 shadow-soft space-y-4 dark:border-slate-700/80 dark:bg-[#171C2B]">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-base font-bold text-ink-primary">Metode Pembayaran</h3>
+          <span class="rounded-full bg-indigo-50/80 px-3 py-1 text-xs font-semibold text-ink-secondary dark:bg-slate-800">
+            {{ paidTransactions.length }} nota lunas
+          </span>
+        </div>
 
-      <div class="divide-y divide-zinc-100">
-        <div
-          v-for="p in paymentBreakdown"
-          :key="p.label"
-          class="flex items-center justify-between py-2.5 first:pt-0 last:pb-0 text-xs"
-        >
-          <div class="flex items-center gap-2.5 min-w-0">
-            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-600">
-              <AppIcon :name="p.icon" class="h-3.5 w-3.5" />
-            </span>
-            <div class="min-w-0">
-              <p class="truncate font-semibold text-ink-primary">{{ p.label }}</p>
-              <p class="text-[10px] text-ink-secondary">{{ p.count }} transaksi</p>
+        <div class="divide-y divide-zinc-100 dark:divide-slate-800">
+          <div
+            v-for="p in paymentBreakdown"
+            :key="p.label"
+            class="flex items-center justify-between py-3 first:pt-0 last:pb-0 text-sm"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <span
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                :class="
+                  p.total > 0
+                    ? 'bg-indigo-50 text-primary dark:bg-indigo-500/15 dark:text-indigo-300'
+                    : 'bg-indigo-50/60 text-ink-secondary dark:bg-slate-800 dark:text-slate-400'
+                "
+              >
+                <AppIcon :name="p.icon" class="h-4 w-4" />
+              </span>
+              <div class="min-w-0">
+                <p class="truncate font-bold text-ink-primary">{{ p.label }}</p>
+                <p class="text-xs text-ink-secondary">{{ p.count }} transaksi</p>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <p
+                class="font-bold tabular-nums"
+                :class="p.total > 0 ? 'text-primary dark:text-indigo-300' : 'text-ink-primary'"
+              >
+                {{ formatCurrency(p.total) }}
+              </p>
+              <p
+                class="text-xs tabular-nums"
+                :class="p.total > 0 ? 'font-bold text-primary dark:text-indigo-300' : 'text-ink-secondary'"
+              >
+                {{ p.percent }}%
+              </p>
             </div>
           </div>
-          <div class="text-right shrink-0">
-            <p class="font-mono font-bold text-ink-primary">{{ formatCurrency(p.total) }}</p>
-            <p class="text-[10px] text-ink-secondary">{{ p.percent }}%</p>
-          </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- Produk Terlaris (Clean & Simple List) -->
-    <section class="rounded-3xl border border-zinc-200/80 bg-white p-4 sm:p-5 shadow-soft space-y-3">
-      <div class="flex items-center justify-between">
-        <h3 class="text-sm font-bold text-ink-primary">Produk Terlaris</h3>
-        <span class="text-xs font-semibold text-primary">Top {{ topSellingItems.length }}</span>
-      </div>
+      <!-- Produk Terlaris -->
+      <section class="rounded-3xl border border-zinc-200/80 bg-white p-5 sm:p-6 shadow-soft space-y-4 dark:border-slate-700/80 dark:bg-[#171C2B]">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-base font-bold text-ink-primary">Produk Terlaris</h3>
+          <span class="rounded-full bg-indigo-50/80 px-3 py-1 text-xs font-semibold text-primary dark:bg-indigo-500/15 dark:text-indigo-300">
+            Top {{ topSellingItems.length }}
+          </span>
+        </div>
 
-      <div v-if="topSellingItems.length" class="divide-y divide-zinc-100">
-        <div
-          v-for="(item, idx) in topSellingItems"
-          :key="item.name"
-          class="flex items-center justify-between py-2.5 first:pt-0 last:pb-0 text-xs"
-        >
-          <div class="flex items-center gap-2.5 min-w-0">
-            <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-[10px] font-bold text-zinc-600">
-              {{ idx + 1 }}
-            </span>
-            <div class="min-w-0">
-              <p class="truncate font-semibold text-ink-primary">{{ item.name }}</p>
-              <p class="text-[10px] text-ink-secondary">{{ item.qty }} terjual</p>
+        <div v-if="topSellingItems.length" class="divide-y divide-zinc-100 dark:divide-slate-800">
+          <div
+            v-for="(item, idx) in topSellingItems"
+            :key="item.name"
+            class="flex items-center justify-between py-3 first:pt-0 last:pb-0 text-sm"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50/70 text-xs font-bold text-primary dark:bg-slate-800 dark:text-indigo-300">
+                {{ idx + 1 }}
+              </span>
+              <div class="min-w-0">
+                <p class="truncate font-bold text-ink-primary">{{ item.name }}</p>
+                <p class="text-xs text-ink-secondary">{{ item.qty }} terjual</p>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="font-bold text-ink-primary tabular-nums">{{ formatCurrency(item.total) }}</p>
             </div>
           </div>
-          <div class="text-right shrink-0">
-            <p class="font-mono font-bold text-ink-primary">{{ formatCurrency(item.total) }}</p>
-          </div>
         </div>
-      </div>
-      <div v-else class="py-4 text-center text-xs text-zinc-400">
-        Belum ada item penjualan tercatat pada periode ini.
-      </div>
-    </section>
+        <div v-else class="py-8 text-center text-xs text-ink-secondary">
+          Belum ada item penjualan tercatat pada periode ini.
+        </div>
+      </section>
+    </div>
 
-    <!-- Pos Pengeluaran (Clean & Simple List, jika ada) -->
-    <section v-if="expenseCategoryBreakdown.length" class="rounded-3xl border border-zinc-200/80 bg-white p-4 sm:p-5 shadow-soft space-y-3">
-      <div class="flex items-center justify-between">
-        <h3 class="text-sm font-bold text-ink-primary">Pos Pengeluaran</h3>
-        <span class="font-mono text-xs font-bold text-rose-600">{{ formatCurrency(totalExpenses) }}</span>
+    <!-- Pos Pengeluaran (jika ada) -->
+    <section v-if="expenseCategoryBreakdown.length" class="rounded-3xl border border-zinc-200/80 bg-white p-5 sm:p-6 shadow-soft space-y-4 dark:border-slate-700/80 dark:bg-[#171C2B]">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-base font-bold text-ink-primary">Pos Pengeluaran</h3>
+        <span class="text-sm font-bold text-rose-600 tabular-nums">{{ formatCurrency(totalExpenses) }}</span>
       </div>
 
-      <div class="divide-y divide-zinc-100">
+      <div class="divide-y divide-zinc-100 dark:divide-slate-800">
         <div
           v-for="cat in expenseCategoryBreakdown"
           :key="cat.category"
-          class="flex items-center justify-between py-2.5 first:pt-0 last:pb-0 text-xs"
+          class="flex items-center justify-between py-3 first:pt-0 last:pb-0 text-sm"
         >
           <div>
-            <p class="font-semibold text-ink-primary">{{ cat.category }}</p>
-            <p class="text-[10px] text-ink-secondary">{{ cat.count }} catatan</p>
+            <p class="font-bold text-ink-primary">{{ cat.category }}</p>
+            <p class="text-xs text-ink-secondary">{{ cat.count }} catatan</p>
           </div>
           <div class="text-right">
-            <p class="font-mono font-bold text-ink-primary">{{ formatCurrency(cat.total) }}</p>
-            <p class="text-[10px] text-ink-secondary">{{ cat.percent }}%</p>
+            <p class="font-bold text-ink-primary tabular-nums">{{ formatCurrency(cat.total) }}</p>
+            <p class="text-xs text-ink-secondary tabular-nums">{{ cat.percent }}%</p>
           </div>
         </div>
       </div>

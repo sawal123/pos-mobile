@@ -32,6 +32,8 @@ import OpenShiftView from '../views/shift/OpenShiftView.vue'
 import ShiftView from '../views/shift/ShiftView.vue'
 import SettingsView from '../views/settings/SettingsView.vue'
 import BackupDataView from '../views/settings/BackupDataView.vue'
+import CashierUsersView from '../views/settings/CashierUsersView.vue'
+import PriceTiersView from '../views/settings/PriceTiersView.vue'
 import SubscriptionView from '../views/subscription/SubscriptionView.vue'
 import MySubscriptionView from '../views/subscription/MySubscriptionView.vue'
 import PremiumCheckoutView from '../views/subscription/PremiumCheckoutView.vue'
@@ -260,6 +262,16 @@ const routes = [
         component: BackupDataView,
       },
       {
+        path: 'settings/cashiers',
+        name: 'cashier-users',
+        component: CashierUsersView,
+      },
+      {
+        path: 'settings/price-tiers',
+        name: 'price-tiers',
+        component: PriceTiersView,
+      },
+      {
         path: 'subscription',
         name: 'subscription',
         component: SubscriptionView,
@@ -340,6 +352,8 @@ const businessRequiredRoutes = new Set([
   'reports',
   'settings',
   'backup-data',
+  'cashier-users',
+  'price-tiers',
   'sync',
   'subscription',
   'my-subscription',
@@ -378,6 +392,8 @@ const pinRequiredRoutes = new Set([
   'reports',
   'settings',
   'backup-data',
+  'cashier-users',
+  'price-tiers',
   'sync',
   'subscription',
   'my-subscription',
@@ -423,7 +439,7 @@ export function createAppRouter() {
     const isCashier = cloudStore.role === 'cashier' || cloudStore.isCashierContext === true
 
     if (isCashier) {
-      if (['subscription', 'my-subscription', 'premium-checkout', 'premium-payment-status'].includes(to.name)) {
+      if (['subscription', 'my-subscription', 'premium-checkout', 'premium-payment-status', 'cashier-users', 'price-tiers'].includes(to.name)) {
         return { name: 'settings' }
       }
       if (['product-create', 'product-edit'].includes(to.name)) {

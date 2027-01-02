@@ -2,9 +2,16 @@ import { defineStore } from 'pinia'
 
 export function normalizePriceTier(raw) {
   if (!raw || typeof raw !== 'object') return null
-  const rawSyncId = raw.syncId ?? raw.sync_id ?? raw.id
-  if (!rawSyncId || typeof rawSyncId !== 'string') return null
-  const syncId = rawSyncId.trim().toLowerCase()
+  const rawSyncId = raw.syncId ?? raw.sync_id ?? (typeof raw.id === 'string' ? raw.id : null)
+  const serverId =
+    typeof raw.serverId === 'number' || (typeof raw.id === 'number' && Number.isFinite(raw.id))
+      ? Number(raw.serverId ?? raw.id)
+      : raw.server_id != null && Number.isFinite(Number(raw.server_id))
+        ? Number(raw.server_id)
+        : null
+  const fallbackId = rawSyncId ?? (serverId !== null ? String(serverId) : null)
+  if (!fallbackId) return null
+  const syncId = String(fallbackId).trim().toLowerCase()
   if (!syncId) return null
 
   const markupTypeRaw = String(raw.markupType ?? raw.markup_type ?? 'none').toLowerCase()
@@ -23,6 +30,7 @@ export function normalizePriceTier(raw) {
 
   return {
     id: syncId,
+    serverId,
     syncId,
     sync_id: syncId,
     syncVersion: Number(raw.syncVersion ?? raw.sync_version ?? 1),

@@ -816,29 +816,41 @@ watch(
       <section
         v-if="!isLaundry"
         data-testid="product-form-variants-section"
-        class="rounded-3xl border border-zinc-200/80 bg-white p-4 shadow-soft space-y-3.5"
+        class="rounded-3xl border border-zinc-200/80 bg-white p-4 sm:p-5 shadow-soft space-y-4 dark:border-slate-700/70 dark:bg-[#171C2B]"
       >
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-ink-secondary">
-              Varian Menu
-            </h2>
+        <div class="space-y-3">
+          <div class="flex items-start gap-3">
+            <span
+              class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-primary dark:bg-indigo-500/15 dark:text-indigo-300"
+            >
+              <AppIcon name="variants" class="h-5 w-5" />
+            </span>
+            <div class="min-w-0 flex-1">
+              <h2 class="text-base font-bold leading-snug text-ink-primary">
+                Varian Menu
+              </h2>
+              <p class="mt-0.5 text-xs leading-relaxed text-ink-secondary">
+                Tambahkan pilihan seperti ukuran, rasa, atau level gula.
+              </p>
+            </div>
           </div>
 
-          <span
-            v-if="!hasCloudAccess"
-            class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700"
-          >
-            <AppIcon name="lock" class="h-3 w-3" />
-            <span>Paket Cloud</span>
-          </span>
-          <span
-            v-else
-            class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary"
-          >
-            <AppIcon name="cloud" class="h-3 w-3" />
-            <span>Cloud Aktif</span>
-          </span>
+          <div>
+            <span
+              v-if="!hasCloudAccess"
+              class="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+            >
+              <AppIcon name="lock" class="h-3.5 w-3.5" />
+              <span>Paket Cloud</span>
+            </span>
+            <span
+              v-else
+              class="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-primary dark:bg-indigo-500/15 dark:text-indigo-300"
+            >
+              <AppIcon name="cloud" class="h-3.5 w-3.5" />
+              <span>Cloud Aktif</span>
+            </span>
+          </div>
         </div>
 
         <!-- Locked State for Non-Cloud Users -->
@@ -892,59 +904,69 @@ watch(
 
         <!-- Cloud Active State -->
         <div v-else class="space-y-3" data-testid="product-form-variants-cloud">
-          <div class="flex items-center justify-between">
-            <p class="text-xs font-bold text-ink-primary">Pilih Varian untuk Menu Ini:</p>
+          <div
+            v-if="allVariantGroups.length === 0"
+            class="rounded-2xl bg-indigo-50/55 p-4 text-center space-y-3 dark:bg-indigo-950/25"
+          >
+            <p class="text-xs text-ink-secondary">Belum ada template varian untuk menu ini.</p>
+            <div class="space-y-2.5">
+              <button
+                type="button"
+                class="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-primary-light active:scale-[0.99] cursor-pointer"
+                @click="showVariantManagerModal = true"
+              >
+                <span>+ Buat Template Varian</span>
+              </button>
+              <button
+                type="button"
+                data-testid="btn-manage-variants"
+                class="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-semibold text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-[0.99] cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                @click="showVariantManagerModal = true"
+              >
+                <AppIcon name="settings" class="h-4 w-4 text-ink-secondary" />
+                <span>Kelola Template</span>
+              </button>
+            </div>
+          </div>
+
+          <template v-else>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div
+                v-for="group in allVariantGroups"
+                :key="group.id || group.syncId"
+                class="flex items-center justify-between p-3 rounded-2xl border transition cursor-pointer"
+                :class="
+                  isVariantGroupSelected(group)
+                    ? 'border-primary bg-primary/5 text-primary dark:bg-primary/10 dark:border-primary/50'
+                    : 'border-zinc-200/90 bg-white hover:bg-zinc-50 dark:border-slate-700 dark:bg-[#1B2133]'
+                "
+                @click="toggleVariantGroup(group)"
+              >
+                <div class="min-w-0 pr-2">
+                  <p class="text-xs font-bold text-ink-primary">{{ group.name }}</p>
+                  <p class="text-[10px] text-ink-secondary">
+                    {{ (group.options || []).length }} opsi • {{ group.selectionType === 'single' ? 'Pilih 1' : 'Multi' }}
+                  </p>
+                </div>
+
+                <input
+                  type="checkbox"
+                  :checked="isVariantGroupSelected(group)"
+                  class="h-4 w-4 rounded border-zinc-300 text-primary focus:ring-primary pointer-events-none"
+                />
+              </div>
+            </div>
+
             <button
               type="button"
               data-testid="btn-manage-variants"
-              class="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
+              class="flex min-h-10 w-full items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-ink-primary shadow-2xs transition hover:bg-zinc-50 active:scale-[0.99] cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-white"
               @click="showVariantManagerModal = true"
             >
-              <AppIcon name="variants" class="h-3.5 w-3.5" />
-              <span>+ Kelola Template Varian</span>
+              <AppIcon name="settings" class="h-4 w-4 text-ink-secondary" />
+              <span>Kelola Template</span>
             </button>
-          </div>
-
-          <div
-            v-if="allVariantGroups.length === 0"
-            class="rounded-2xl border border-dashed border-zinc-300 p-4 text-center dark:border-slate-700"
-          >
-            <p class="text-xs text-ink-secondary">Belum ada template varian di POS.</p>
-            <button
-              type="button"
-              class="mt-2 text-xs font-bold text-primary hover:underline"
-              @click="showVariantManagerModal = true"
-            >
-              + Buat Template Varian Pertama
-            </button>
-          </div>
-
-          <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div
-              v-for="group in allVariantGroups"
-              :key="group.id || group.syncId"
-              class="flex items-center justify-between p-3 rounded-2xl border transition cursor-pointer"
-              :class="
-                isVariantGroupSelected(group)
-                  ? 'border-primary bg-primary/5 text-primary dark:bg-primary/10 dark:border-primary/50'
-                  : 'border-zinc-200/90 bg-white hover:bg-zinc-50 dark:border-slate-700 dark:bg-[#1B2133]'
-              "
-              @click="toggleVariantGroup(group)"
-            >
-              <div class="min-w-0 pr-2">
-                <p class="text-xs font-bold text-ink-primary">{{ group.name }}</p>
-                <p class="text-[10px] text-ink-secondary">
-                  {{ (group.options || []).length }} opsi • {{ group.selectionType === 'single' ? 'Pilih 1' : 'Multi' }}
-                </p>
-              </div>
-
-              <input
-                type="checkbox"
-                :checked="isVariantGroupSelected(group)"
-                class="h-4 w-4 rounded border-zinc-300 text-primary focus:ring-primary pointer-events-none"
-              />
-            </div>
-          </div>
+          </template>
         </div>
       </section>
 
@@ -952,29 +974,44 @@ watch(
       <section
         v-if="!isLaundry"
         data-testid="product-form-hpp-section"
-        class="rounded-3xl border border-zinc-200/80 bg-white p-4 shadow-soft space-y-3.5"
+        class="rounded-3xl border border-zinc-200/80 bg-white p-4 sm:p-5 shadow-soft space-y-4 dark:border-slate-700/70 dark:bg-[#171C2B]"
       >
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-ink-secondary">
-              Hitung HPP &amp; Persediaan Bahan
-            </h2>
+        <div class="space-y-3">
+          <div class="flex items-start gap-3">
+            <span
+              class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-primary dark:bg-indigo-500/15 dark:text-indigo-300"
+            >
+              <AppIcon name="package" class="h-5 w-5" />
+            </span>
+            <div class="min-w-0 flex-1">
+              <h2 class="text-base font-bold leading-snug text-ink-primary">
+                Resep &amp; Hitung HPP
+              </h2>
+              <p class="mt-0.5 text-xs leading-relaxed text-ink-secondary">
+                Hitung modal bahan baku otomatis untuk menu ini.
+              </p>
+            </div>
           </div>
 
-          <span
-            v-if="!hasCloudAccess"
-            class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700"
-          >
-            <AppIcon name="lock" class="h-3 w-3" />
-            <span>Paket Cloud</span>
-          </span>
-          <span
-            v-else
-            class="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary"
-          >
-            <AppIcon name="cloud" class="h-3 w-3" />
-            <span>Cloud Aktif</span>
-          </span>
+          <div class="flex flex-wrap items-center gap-2">
+            <span
+              v-if="!hasCloudAccess"
+              class="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+            >
+              <AppIcon name="lock" class="h-3.5 w-3.5" />
+              <span>Paket Cloud</span>
+            </span>
+            <button
+              v-else
+              type="button"
+              data-testid="btn-manage-ingredients"
+              class="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-zinc-200 bg-surface px-3 py-1.5 text-xs font-semibold text-ink-primary shadow-2xs transition hover:bg-zinc-100 active:scale-95 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              @click="showIngredientManagerModal = true"
+            >
+              <AppIcon name="variants" class="h-3.5 w-3.5 text-ink-secondary" />
+              <span>Kelola Stok</span>
+            </button>
+          </div>
         </div>
 
         <!-- Locked State for Non-Cloud Users -->
@@ -1026,37 +1063,24 @@ watch(
         </div>
 
         <!-- Cloud Active State -->
-        <div v-else class="space-y-3" data-testid="product-form-hpp-cloud">
-          <div class="flex items-center justify-between">
-            <p class="text-xs font-bold text-ink-primary">Komposisi Resep Bahan Baku:</p>
-            <button
-              type="button"
-              data-testid="btn-manage-ingredients"
-              class="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
-              @click="showIngredientManagerModal = true"
-            >
-              <AppIcon name="package" class="h-3.5 w-3.5" />
-              <span>Kelola Stok Bahan</span>
-            </button>
-          </div>
-
+        <div v-else class="space-y-3.5" data-testid="product-form-hpp-cloud">
           <!-- Recipe List -->
           <div
             v-if="form.recipe.length === 0"
-            class="rounded-2xl border border-dashed border-zinc-300 p-4 text-center dark:border-slate-700"
+            class="rounded-2xl bg-indigo-50/55 p-4 text-center space-y-3 dark:bg-indigo-950/25"
           >
             <p class="text-xs text-ink-secondary">Belum ada bahan baku pada resep menu ini.</p>
             <button
               type="button"
               data-testid="btn-add-first-recipe-item"
-              class="mt-2 text-xs font-bold text-primary hover:underline"
+              class="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-2xl border border-primary bg-white px-4 py-2.5 text-sm font-bold text-primary transition hover:bg-primary/5 active:scale-[0.99] cursor-pointer dark:bg-slate-900"
               @click="addRecipeItem"
             >
-              + Tambah Bahan Resep Pertama
+              <span>+ Tambah Bahan Baku</span>
             </button>
           </div>
 
-          <div v-else class="space-y-2">
+          <div v-else class="space-y-2.5">
             <div
               v-for="(item, idx) in form.recipe"
               :key="idx"
@@ -1097,7 +1121,7 @@ watch(
               <!-- Remove -->
               <button
                 type="button"
-                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50"
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
                 title="Hapus bahan"
                 @click="removeRecipeItem(idx)"
               >
@@ -1108,23 +1132,23 @@ watch(
             <button
               type="button"
               data-testid="btn-add-recipe-row"
-              class="text-xs font-bold text-primary hover:underline pt-1 inline-flex items-center gap-1"
+              class="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-2xl border border-primary bg-white px-4 py-2 text-xs font-bold text-primary transition hover:bg-primary/5 active:scale-[0.99] cursor-pointer dark:bg-slate-900"
               @click="addRecipeItem"
             >
-              <span>+ Tambah Bahan Resep</span>
+              <span>+ Tambah Bahan Baku</span>
             </button>
           </div>
 
           <!-- Total HPP & Apply Button -->
           <div
-            class="flex items-center justify-between rounded-2xl border border-indigo-200/80 bg-indigo-50/70 p-3.5 dark:border-indigo-500/30 dark:bg-indigo-950/35"
+            class="rounded-2xl border border-indigo-200/80 bg-indigo-50/55 p-4 space-y-3 dark:border-indigo-500/30 dark:bg-indigo-950/35"
           >
-            <div>
-              <p class="text-[11px] font-medium text-ink-secondary">Total HPP dari Resep:</p>
-              <p class="text-base font-black text-primary" data-testid="total-recipe-cost">
+            <div class="space-y-0.5">
+              <p class="text-xs font-bold text-ink-primary">Total HPP Resep</p>
+              <p class="text-2xl font-bold text-primary tabular-nums" data-testid="total-recipe-cost">
                 {{ formatCurrency(totalRecipeCost) }}
               </p>
-              <p v-if="Number(form.price) > 0" class="text-[10px] text-ink-secondary">
+              <p v-if="Number(form.price) > 0" class="text-xs text-ink-secondary">
                 Estimasi Margin:
                 {{ Math.max(0, Math.round(((Number(form.price) - totalRecipeCost) / Number(form.price)) * 100)) }}%
               </p>
@@ -1132,10 +1156,13 @@ watch(
             <button
               type="button"
               data-testid="btn-apply-recipe-hpp"
-              class="rounded-xl bg-primary px-3 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-primary-light active:scale-95"
+              class="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-primary-light active:scale-[0.99] cursor-pointer"
               @click="applyRecipeHpp"
             >
-              Gunakan Sebagai HPP
+              <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+              <span>Gunakan Sebagai HPP</span>
             </button>
           </div>
         </div>

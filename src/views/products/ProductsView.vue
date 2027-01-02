@@ -166,6 +166,18 @@ const selectedStatus = ref('all') // 'all' | 'active' | 'inactive'
 
 // Delete modal state
 const productToDelete = ref(null)
+const brokenImageIds = ref({})
+
+function hasProductImage(product) {
+  return Boolean(product?.imageData && !brokenImageIds.value[product.id])
+}
+
+function markImageBroken(productId) {
+  brokenImageIds.value = {
+    ...brokenImageIds.value,
+    [productId]: true,
+  }
+}
 
 onMounted(async () => {
   if (cloudStore.isLinked && cloudStore.isOperationalCloudAccess) {
@@ -289,7 +301,7 @@ function resetFilters() {
       </div>
 
       <!-- Action Tools (Varian, HPP & Bahan, Kategori, Satuan) -->
-      <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 sm:overflow-visible sm:flex-wrap shrink-0">
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:overflow-visible sm:flex-wrap shrink-0">
         <!-- Varian Menu (Locked when not Cloud) -->
         <button
           v-if="!isLaundry"
@@ -603,8 +615,33 @@ function resetFilters() {
         :key="product.id"
         class="group relative flex flex-col justify-between gap-3 rounded-2xl border border-zinc-200/80 bg-white p-3.5 shadow-xs transition hover:border-primary/40 hover:shadow-soft"
       >
-        <!-- Top Row: Name, Category, Price & Status -->
-        <div class="flex items-start justify-between gap-2.5">
+        <!-- Top Row: Thumbnail, Name, Category, Price & Status -->
+        <div class="flex items-start justify-between gap-3">
+          <!-- Product Thumbnail -->
+          <div
+            class="relative h-14 w-14 sm:h-16 sm:w-16 shrink-0 overflow-hidden rounded-2xl border border-zinc-200/70 bg-gradient-to-br from-[#F5F6FF] via-[#EEF0FC] to-[#E5E8FA] dark:border-slate-700/70 dark:from-[#1F273E] dark:via-[#192034] dark:to-[#141A2B]"
+            data-testid="product-list-thumbnail"
+          >
+            <img
+              v-if="hasProductImage(product)"
+              :src="product.imageData"
+              :alt="product.name"
+              width="64"
+              height="64"
+              loading="lazy"
+              class="h-full w-full object-cover"
+              data-testid="product-list-image"
+              @error="markImageBroken(product.id)"
+            />
+            <div
+              v-else
+              class="flex h-full w-full items-center justify-center text-primary dark:text-indigo-300"
+              data-testid="product-list-image-fallback"
+            >
+              <AppIcon :name="product.kind === 'service' ? 'shift' : 'products'" class="h-6 w-6" />
+            </div>
+          </div>
+
           <div class="min-w-0 flex-1">
             <!-- Product Name + Active Icon Indicator -->
             <div class="flex items-center gap-2">
@@ -648,7 +685,7 @@ function resetFilters() {
               </span>
               <span
                 v-if="product.sku"
-                class="rounded-md bg-zinc-100 px-2 py-0.5 font-mono text-[11px] text-zinc-500"
+                class="max-w-full truncate rounded-md bg-zinc-100 px-2 py-0.5 font-mono text-[11px] text-zinc-500"
               >
                 SKU: {{ product.sku }}
               </span>
